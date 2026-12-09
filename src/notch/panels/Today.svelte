@@ -1,0 +1,381 @@
+<script lang="ts">
+  import { flip } from "svelte/animate";
+  import { fade, fly } from "svelte/transition";
+  import Plus from "@lucide/svelte/icons/plus";
+  import X from "@lucide/svelte/icons/x";
+  import Check from "@lucide/svelte/icons/check";
+  import Play from "@lucide/svelte/icons/play";
+  import Pause from "@lucide/svelte/icons/pause";
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import Droplet from "@lucide/svelte/icons/droplet";
+  import { longDate, mmss, todayKey } from "../../lib/format";
+  import { store, saveTodos, addWater, pomoToggle, pomoReset } from "../state.svelte";
+
+  let draft = $state("");
+
+  const left = $derived(store.todos.filter((t) => !t.done).length);
+  const sorted = $derived([...store.todos].sort((a, b) => Number(a.done) - Number(b.done)));
+
+  function add() {
+    const text = draft.trim();
+    if (!text) return;
+    store.todos = [{ id: crypto.randomUUID(), text, done: false, day: todayKey() }, ...store.todos];
+    draft = "";
+    saveTodos();
+  }
+  function toggle(id: string) {
+    store.todos = store.todos.map((t) => (t.id === id ? { ...t, done: !t.done, day: todayKey() } : t));
+    saveTodos();
+  }
+  function remove(id: string) {
+    store.todos = store.todos.filter((t) => t.id !== id);
+    saveTodos();
+  }
+
+  const total = $derived((store.pomo.mode === "focus" ? store.settings.focusMin : store.settings.breakMin) * 60_000);
+  const progress = $derived(total > 0 ? 1 - store.pomoLeft / total : 0);
+  const R = 40;
+  const C = 2 * Math.PI * R;
+
+  const goal = $derived(store.settings.waterGoal);
+  const water = $derived(store.water.day === todayKey() ? store.water.count : 0);
+
+  function setWater(n: number) {
+    addWater(n - water);
+  }
+</script>
+
+<div class="today">
+  <div class="todo-col">
+    <div class="head">
+      <div class="date">{longDate(new Date(store.now))}</div>
+      <div class="count">
+        {#if store.todos.length === 0}
+          Belum ada tugas
+        {:else if left === 0}
+          Semua tugas selesai
+        {:else}
+          {left} tugas tersisa
+        {/if}
+      </div>
+    </div>
+
+    <form
+      class="add"
+      onsubmit={(e) => {
+        e.preventDefault();
+        add();
+      }}
+    >
+      <Plus size={15} strokeWidth={2.2} />
+      <input bind:value={draft} placeholder="Tambah tugas, lalu Enter" maxlength="200" />
+    </form>
+
+    <ul class="list scroll">
+      {#each sorted as t (t.id)}
+        <li class:done={t.done} animate:flip={{ duration: 300 }} in:fly={{ y: -6, duration: 200 }} out:fade={{ duration: 120 }}>
+          <button class="check" role="checkbox" aria-checked={t.done} aria-label="Tandai selesai" onclick={() => toggle(t.id)}>
+            {#if t.done}<Check size={11} strokeWidth={3} />{/if}
+          </button>
+          <span class="text" title={t.text}>{t.text}</span>
+          <button class="del icon-btn" title="Hapus" onclick={() => remove(t.id)}><X size={13} strokeWidth={2.2} /></button>
+        </li>
+      {/each}
+    </ul>
+  </div>
+
+  <div class="side">
+    <div class="card pomo">
+      <div class="pomo-modes">
+        <button class:on={store.pomo.mode === "focus"} onclick={() => pomoReset("focus")}>Fokus</button>
+        <button class:on={store.pomo.mode === "break"} onclick={() => pomoReset("break")}>Istirahat</button>
+      </div>
+      <div class="ring" data-mode={store.pomo.mode}>
+        <svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true">
+          <circle cx="48" cy="48" r={R} class="track" />
+          <circle cx="48" cy="48" r={R} class="prog" stroke-dasharray={C} stroke-dashoffset={C * (1 - progress)} />
+        </svg>
+        <div class="time tnum">{mmss(store.pomoLeft)}</div>
+      </div>
+      <div class="pomo-ctl">
+        <button class="round primary" title={store.pomo.running ? "Jeda" : "Mulai"} onclick={pomoToggle}>
+          {#if store.pomo.running}<Pause size={14} fill="currentColor" strokeWidth={1.5} />{:else}<Play
+              size={14}
+              fill="currentColor"
+              strokeWidth={1.5}
+              style="margin-left:1px"
+            />{/if}
+        </button>
+        <button class="round" title="Ulang" onclick={() => pomoReset()}><RotateCcw size={13} strokeWidth={2.2} /></button>
+      </div>
+    </div>
+
+    <div class="card water">
+      <div class="wtop">
+        <span>Air minum</span>
+        <span class="wcount tnum"><b>{water}</b> / {goal}</span>
+      </div>
+      <div class="drops">
+        {#each Array(goal) as _, i (i)}
+          <button
+            class="drop"
+            class:full={i < water}
+            title="{i + 1} gelas"
+            onclick={() => setWater(i + 1 === water ? i : i + 1)}
+          >
+            <Droplet size={15} strokeWidth={2} fill={i < water ? "currentColor" : "none"} />
+          </button>
+        {/each}
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .today {
+    display: flex;
+    gap: 14px;
+  }
+  .todo-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .head {
+    padding: 0 4px 10px;
+  }
+  .date {
+    font-size: 17px;
+    font-weight: 680;
+    letter-spacing: -0.02em;
+    text-transform: capitalize;
+  }
+  .count {
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .add {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 10px;
+    background: var(--field);
+    border: 1px solid var(--hair);
+    color: var(--text-3);
+    transition:
+      border-color 0.15s,
+      box-shadow 0.2s;
+  }
+  .add:focus-within {
+    border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+    color: var(--accent);
+  }
+  .add input {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    font-size: 13px;
+    color: var(--text);
+  }
+  .add input::placeholder {
+    color: var(--text-3);
+  }
+  .list {
+    list-style: none;
+    margin-top: 6px;
+    max-height: 196px;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 34px;
+    padding: 0 4px 0 6px;
+    border-radius: 8px;
+    transition: background 0.15s;
+  }
+  li:hover {
+    background: var(--fill-3);
+  }
+  .check {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid var(--text-3);
+    color: var(--accent-ink);
+    transition:
+      background 0.2s,
+      border-color 0.2s,
+      transform 0.3s var(--spring);
+  }
+  .check:active {
+    transform: scale(0.85);
+  }
+  li.done .check {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .text {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color 0.2s;
+  }
+  li.done .text {
+    color: var(--text-3);
+    text-decoration: line-through;
+    text-decoration-color: var(--text-3);
+  }
+  .del {
+    width: 24px;
+    height: 24px;
+    opacity: 0;
+  }
+  li:hover .del {
+    opacity: 1;
+  }
+
+  .side {
+    flex: none;
+    width: 196px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card {
+    border-radius: 14px;
+    background: var(--fill-3);
+    border: 0.5px solid var(--hair);
+    padding: 10px 12px 12px;
+  }
+  .pomo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .pomo-modes {
+    display: flex;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--fill-2);
+    width: 100%;
+  }
+  .pomo-modes button {
+    flex: 1;
+    height: 22px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 550;
+    color: var(--text-2);
+    transition: all 0.2s;
+  }
+  .pomo-modes button.on {
+    background: rgba(255, 255, 255, 0.13);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+  .ring {
+    position: relative;
+    margin: 10px 0 8px;
+    --c: var(--accent);
+  }
+  .ring[data-mode="break"] {
+    --c: var(--green);
+  }
+  .ring svg {
+    transform: rotate(-90deg);
+    display: block;
+  }
+  .track {
+    fill: none;
+    stroke: var(--fill);
+    stroke-width: 6;
+  }
+  .prog {
+    fill: none;
+    stroke: var(--c);
+    stroke-width: 6;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.3s linear;
+  }
+  .time {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  .pomo-ctl {
+    display: flex;
+    gap: 8px;
+  }
+  .round {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--fill);
+    color: var(--text);
+    transition:
+      transform 0.25s var(--spring),
+      background 0.15s;
+  }
+  .round:hover {
+    background: rgba(120, 120, 128, 0.36);
+  }
+  .round:active {
+    transform: scale(0.88);
+  }
+  .round.primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .wtop {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 12px;
+    color: var(--text-2);
+    margin-bottom: 8px;
+  }
+  .wcount b {
+    color: var(--text);
+    font-size: 14px;
+  }
+  .drops {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .drop {
+    display: grid;
+    place-items: center;
+    width: 19px;
+    height: 24px;
+    color: var(--text-3);
+    transition:
+      color 0.2s,
+      transform 0.3s var(--spring);
+  }
+  .drop:hover {
+    transform: translateY(-2px);
+  }
+  .drop.full {
+    color: #64d2ff;
+  }
+</style>

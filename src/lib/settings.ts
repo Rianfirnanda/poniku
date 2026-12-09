@@ -1,0 +1,126 @@
+import { loadJson, saveJson } from "./api";
+
+export type Theme = "macos" | "black" | "artwork";
+export type Accent = "blue" | "purple" | "pink" | "red" | "orange" | "yellow" | "green" | "graphite";
+
+export interface Place {
+  name: string;
+  region: string;
+  lat: number;
+  lon: number;
+  tz: string;
+}
+
+export interface Settings {
+  theme: Theme;
+  accent: Accent;
+  hoverDelay: "fast" | "normal" | "slow";
+  hideFullscreen: boolean;
+  lyricsInNotch: boolean;
+  clipboardHistory: boolean;
+  reduceMotion: boolean;
+  aiModel: string;
+  aiLanguage: string;
+  translateTarget: string;
+  place: Place;
+  prayerMethod: string;
+  prayerAdjust: number;
+  prayerReminder: boolean;
+  chime: boolean;
+  tempUnit: "c" | "f";
+  icalUrl: string;
+  waterGoal: number;
+  focusMin: number;
+  breakMin: number;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: "macos",
+  accent: "blue",
+  hoverDelay: "normal",
+  hideFullscreen: true,
+  lyricsInNotch: true,
+  clipboardHistory: true,
+  reduceMotion: false,
+  aiModel: "gemini-flash-latest",
+  aiLanguage: "Bahasa Indonesia",
+  translateTarget: "id",
+  place: { name: "Bengkulu", region: "Bengkulu, Indonesia", lat: -3.7928, lon: 102.2608, tz: "Asia/Jakarta" },
+  prayerMethod: "kemenag",
+  prayerAdjust: 2,
+  prayerReminder: true,
+  chime: true,
+  tempUnit: "c",
+  icalUrl: "",
+  waterGoal: 8,
+  focusMin: 25,
+  breakMin: 5,
+};
+
+export const ACCENTS: Record<Accent, { label: string; color: string }> = {
+  blue: { label: "Biru", color: "#0a84ff" },
+  purple: { label: "Ungu", color: "#bf5af2" },
+  pink: { label: "Merah muda", color: "#ff375f" },
+  red: { label: "Merah", color: "#ff453a" },
+  orange: { label: "Oranye", color: "#ff9f0a" },
+  yellow: { label: "Kuning", color: "#ffd60a" },
+  green: { label: "Hijau", color: "#30d158" },
+  graphite: { label: "Grafit", color: "#98989d" },
+};
+
+export const LANGUAGES: { code: string; label: string }[] = [
+  { code: "id", label: "Indonesia" },
+  { code: "en", label: "Inggris" },
+  { code: "ja", label: "Jepang" },
+  { code: "ko", label: "Korea" },
+  { code: "zh", label: "Mandarin" },
+  { code: "ar", label: "Arab" },
+  { code: "ms", label: "Melayu" },
+  { code: "jv", label: "Jawa" },
+  { code: "su", label: "Sunda" },
+  { code: "de", label: "Jerman" },
+  { code: "fr", label: "Prancis" },
+  { code: "es", label: "Spanyol" },
+  { code: "nl", label: "Belanda" },
+  { code: "pt", label: "Portugis" },
+  { code: "ru", label: "Rusia" },
+  { code: "th", label: "Thai" },
+  { code: "vi", label: "Vietnam" },
+  { code: "hi", label: "Hindi" },
+  { code: "tr", label: "Turki" },
+  { code: "it", label: "Italia" },
+];
+
+export function languageLabel(code: string) {
+  return LANGUAGES.find((l) => l.code === code)?.label ?? code;
+}
+
+function clampNum(v: unknown, min: number, max: number, d: number) {
+  const n = typeof v === "number" && Number.isFinite(v) ? v : d;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+/** Gabungkan data tersimpan dengan bawaan, sekaligus membuang nilai yang rusak. */
+export function normalize(raw: unknown): Settings {
+  const s = { ...DEFAULT_SETTINGS, ...(raw && typeof raw === "object" ? (raw as Partial<Settings>) : {}) };
+  if (!["macos", "black", "artwork"].includes(s.theme)) s.theme = "macos";
+  if (!(s.accent in ACCENTS)) s.accent = "blue";
+  if (!["fast", "normal", "slow"].includes(s.hoverDelay)) s.hoverDelay = "normal";
+  const p = s.place as Partial<Place> | undefined;
+  if (!p || typeof p.lat !== "number" || typeof p.lon !== "number" || !p.tz) s.place = DEFAULT_SETTINGS.place;
+  s.prayerAdjust = clampNum(s.prayerAdjust, -10, 10, 2);
+  s.waterGoal = clampNum(s.waterGoal, 1, 20, 8);
+  s.focusMin = clampNum(s.focusMin, 1, 120, 25);
+  s.breakMin = clampNum(s.breakMin, 1, 60, 5);
+  if (typeof s.aiModel !== "string" || !s.aiModel.trim()) s.aiModel = DEFAULT_SETTINGS.aiModel;
+  if (typeof s.icalUrl !== "string") s.icalUrl = "";
+  return s;
+}
+
+export async function loadSettings(): Promise<Settings> {
+  return normalize(await loadJson<Settings>("settings"));
+}
+
+export function saveSettings(s: Settings) {
+  return saveJson("settings", JSON.parse(JSON.stringify(s)));
+}

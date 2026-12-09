@@ -1,0 +1,175 @@
+/* Warna khusus poni. Nilai diatur ulang per gaya lewat atribut data-theme. */
+html,
+body.notch-body {
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  color: var(--text);
+  height: 100%;
+}
+
+:root {
+  --text: #f5f5f7;
+  --text-2: rgba(235, 235, 245, 0.62);
+  --text-3: rgba(235, 235, 245, 0.38);
+  --fill: rgba(120, 120, 128, 0.24);
+  --fill-2: rgba(120, 120, 128, 0.16);
+  --fill-3: rgba(120, 120, 128, 0.1);
+  --hair: rgba(255, 255, 255, 0.08);
+  --surface: rgb(30 30 32);
+  --surface-edge: rgba(255, 255, 255, 0.1);
+  --field: rgba(0, 0, 0, 0.28);
+}
+
+.notch-root[data-theme="black"] {
+  --surface: #000;
+  --surface-edge: rgba(255, 255, 255, 0.06);
+  --fill-2: rgba(120, 120, 128, 0.2);
+  --field: rgba(255, 255, 255, 0.06);
+}
+
+.notch-root[data-theme="artwork"] {
+  --surface: rgb(17 17 20);
+  --surface-edge: rgba(255, 255, 255, 0.08);
+  --accent: var(--art-1);
+}
+
+.notch-root.reduce-motion * {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+}
+
+/* Tombol ikon kecil ala macOS */
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--text-2);
+  transition:
+    background 0.15s,
+    color 0.15s,
+    transform 0.2s var(--spring);
+}
+.icon-btn:hover {
+  background: var(--fill-2);
+  color: var(--text);
+}
+.icon-btn:active {
+  transform: scale(0.92);
+}
+.icon-btn.on {
+  color: var(--accent);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 7px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    transform 0.2s var(--spring),
+    opacity 0.15s;
+}
+.btn:hover {
+  background: rgba(120, 120, 128, 0.34);
+}
+.btn:active {
+  transform: scale(0.96);
+}
+.btn.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.btn.primary:hover {
+  background: color-mix(in srgb, var(--accent) 86%, white);
+}
+.btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.field {
+  width: 100%;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: var(--field);
+  border: 1px solid var(--hair);
+  outline: none;
+  color: var(--text);
+  font-size: 13px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.field::placeholder {
+  color: var(--text-3);
+}
+.field:focus {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+  text-transform: uppercase;
+}
+
+.muted {
+  color: var(--text-2);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 22px 12px;
+  text-align: center;
+  color: var(--text-2);
+}
+.empty .title {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.empty .sub {
+  font-size: 12px;
+  max-width: 340px;
+}
+
+.link {
+  color: var(--accent);
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
