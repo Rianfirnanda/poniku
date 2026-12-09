@@ -57,7 +57,8 @@
         "installMode": "currentUser",
         "installerHooks": "./windows/hooks.nsh",
         "languages": ["Indonesian", "English"],
-        "displayLanguageSelector": false
+        "displayLanguageSelector": false,
+        "customLanguageFiles": { "Indonesian": "./windows/Indonesian.nsh" }
       }
     }
   }
