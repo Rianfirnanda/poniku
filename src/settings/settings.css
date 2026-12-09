@@ -1,0 +1,47 @@
+/* Jendela Pengaturan bergaya System Settings macOS; mengikuti mode terang/gelap Windows. */
+:root {
+  color-scheme: light dark;
+  --bg: #f5f5f7;
+  --sidebar: #e9e9ee;
+  --card: #ffffff;
+  --text: #1d1d1f;
+  --text-2: rgba(60, 60, 67, 0.72);
+  --text-3: rgba(60, 60, 67, 0.45);
+  --hair: rgba(0, 0, 0, 0.09);
+  --fill: rgba(120, 120, 128, 0.16);
+  --fill-2: rgba(120, 120, 128, 0.1);
+  --field: #ffffff;
+  --field-edge: rgba(0, 0, 0, 0.14);
+  --sel: rgba(0, 0, 0, 0.07);
+  --shadow: 0 0.5px 1px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1e1e20;
+    --sidebar: #28282b;
+    --card: #2c2c2f;
+    --text: #f5f5f7;
+    --text-2: rgba(235, 235, 245, 0.64);
+    --text-3: rgba(235, 235, 245, 0.38);
+    --hair: rgba(255, 255, 255, 0.08);
+    --fill: rgba(120, 120, 128, 0.3);
+    --fill-2: rgba(120, 120, 128, 0.18);
+    --field: rgba(0, 0, 0, 0.25);
+    --field-edge: rgba(255, 255, 255, 0.12);
+    --sel: rgba(255, 255, 255, 0.08);
+    --shadow: none;
+  }
+}
+
+html,
+body.settings-body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+body.settings-body #app {
+  height: 100%;
+}

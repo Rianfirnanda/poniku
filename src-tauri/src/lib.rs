@@ -1,0 +1,353 @@
+mod autostart;
+mod clip;
+mod hover;
+mod media;
+mod net;
+mod ocr;
+mod secret;
+mod storage;
+mod win;
+
+use std::sync::atomic::Ordering;
+
+use serde::Serialize;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+const CTRL_ALT: Modifiers = Modifiers::CONTROL.union(Modifiers::ALT);
+const CTRL_SHIFT: Modifiers = Modifiers::CONTROL.union(Modifiers::SHIFT);
+
+/// Pintasan utama dan cadangannya. Bila kombinasi pertama sudah dipakai
+/// aplikasi lain, Poniku memakai kombinasi berikutnya yang masih bebas.
+const ASK_KEYS: [(Modifiers, Code, &str); 3] = [
+    (CTRL_ALT, Code::Space, "Ctrl + Alt + Spasi"),
+    (CTRL_ALT, Code::KeyA, "Ctrl + Alt + A"),
+    (CTRL_ALT, Code::KeyK, "Ctrl + Alt + K"),
+];
+const OCR_KEYS: [(Modifiers, Code, &str); 3] = [
+    (CTRL_ALT, Code::KeyO, "Ctrl + Alt + O"),
+    (CTRL_SHIFT, Code::KeyO, "Ctrl + Shift + O"),
+    (CTRL_ALT, Code::KeyT, "Ctrl + Alt + T"),
+];
+
+static ASK_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static OCR_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+#[derive(Default)]
+struct HotkeyStatus(std::sync::Mutex<Vec<HotkeyInfo>>);
+
+#[derive(Serialize, Clone)]
+struct HotkeyInfo {
+    action: &'static str,
+    keys: String,
+    ok: bool,
+}
+
+#[tauri::command]
+fn hotkey_status(state: tauri::State<HotkeyStatus>) -> Vec<HotkeyInfo> {
+    state
+        .0
+        .lock()
+        .map(|v| v.clone())
+        .unwrap_or_default()
+}
+
+fn open_settings_window(app: &AppHandle, section: Option<String>) {
+    if let Some(w) = app.get_webview_window("settings") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        if let Some(s) = section {
+            let _ = app.emit_to("settings", "settings-section", s);
+        }
+        return;
+    }
+    let url = match section {
+        Some(s) => format!("settings.html#{s}"),
+        None => "settings.html".into(),
+    };
+    let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
+        .title("Pengaturan Poniku")
+        .inner_size(880.0, 620.0)
+        .min_inner_size(760.0, 520.0)
+        .center()
+        .visible(false)
+        .build();
+}
+
+#[tauri::command]
+async fn open_settings(app: AppHandle, section: Option<String>) {
+    open_settings_window(&app, section);
+}
+
+#[tauri::command]
+fn show_window(window: tauri::WebviewWindow) {
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
+fn main_hwnd(app: &AppHandle) -> Option<windows::Win32::Foundation::HWND> {
+    let w = app.get_webview_window("main")?;
+    let raw = w.hwnd().ok()?;
+    Some(win::hwnd(raw.0 as isize))
+}
+
+#[tauri::command]
+fn focus_notch(app: AppHandle) {
+    if let Some(h) = main_hwnd(&app) {
+        win::take_focus(h);
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.set_focus();
+    }
+}
+
+#[tauri::command]
+fn release_focus(app: AppHandle) {
+    if let Some(h) = main_hwnd(&app) {
+        win::release_focus(h);
+    }
+}
+
+#[tauri::command]
+fn get_autostart() -> bool {
+    autostart::is_enabled()
+}
+
+#[tauri::command]
+fn set_autostart(on: bool) -> Result<(), String> {
+    if on {
+        autostart::enable()
+    } else {
+        autostart::disable()
+    }
+}
+
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("alamat tidak valid".into());
+    }
+    open_with_shell(&url)
+}
+
+#[tauri::command]
+fn open_path(path: String) -> Result<(), String> {
+    if !std::path::Path::new(&path).exists() {
+        return Err("NOT_FOUND".into());
+    }
+    open_with_shell(&path)
+}
+
+#[tauri::command]
+fn reveal_path(path: String) -> Result<(), String> {
+    if !std::path::Path::new(&path).exists() {
+        return Err("NOT_FOUND".into());
+    }
+    std::process::Command::new("explorer.exe")
+        .arg(format!("/select,{path}"))
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn path_exists(paths: Vec<String>) -> Vec<bool> {
+    paths.iter().map(|p| std::path::Path::new(p).exists()).collect()
+}
+
+fn open_with_shell(target: &str) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    std::process::Command::new("rundll32.exe")
+        .args(["url.dll,FileProtocolHandler", target])
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_notch_hidden(app: AppHandle, hidden: bool) {
+    app.state::<hover::HoverState>().user_hidden.store(hidden, Ordering::SeqCst);
+    if let Some(item) = app.try_state::<TrayToggle>() {
+        let _ = item.0.set_checked(hidden);
+    }
+}
+
+#[tauri::command]
+fn log_js(message: String) {
+    eprintln!("[poniku:js] {message}");
+}
+
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
+struct TrayToggle(CheckMenuItem<tauri::Wry>);
+
+fn register_hotkeys(app: &AppHandle) {
+    let gs = app.global_shortcut();
+    let mut status = Vec::new();
+    for (action, list, slot) in [("ask", &ASK_KEYS, &ASK_ID), ("ocr", &OCR_KEYS, &OCR_ID)] {
+        let mut info = HotkeyInfo { action, keys: list[0].2.to_string(), ok: false };
+        for (m, c, label) in list.iter() {
+            let sc = Shortcut::new(Some(*m), *c);
+            if gs.register(sc).is_ok() {
+                slot.store(sc.id(), Ordering::SeqCst);
+                info = HotkeyInfo { action, keys: label.to_string(), ok: true };
+                break;
+            }
+        }
+        status.push(info);
+    }
+    if let Ok(mut s) = app.state::<HotkeyStatus>().0.lock() {
+        *s = status;
+    }
+}
+
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let settings = MenuItem::with_id(app, "settings", "Pengaturan Poniku", true, None::<&str>)?;
+    let hide = CheckMenuItem::with_id(app, "hide", "Sembunyikan poni", true, false, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Keluar", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&settings, &hide, &PredefinedMenuItem::separator(app)?, &quit])?;
+    app.manage(TrayToggle(hide.clone()));
+
+    let mut tray = TrayIconBuilder::with_id("poniku")
+        .tooltip("Poniku")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, ev| match ev.id().as_ref() {
+            "settings" => open_settings_window(app, None),
+            "hide" => {
+                let st = app.state::<hover::HoverState>();
+                let now = !st.user_hidden.load(Ordering::SeqCst);
+                st.user_hidden.store(now, Ordering::SeqCst);
+                if let Some(t) = app.try_state::<TrayToggle>() {
+                    let _ = t.0.set_checked(now);
+                }
+            }
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, ev| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
+                open_settings_window(tray.app_handle(), None);
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            open_settings_window(app, None);
+        }))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, shortcut, event| {
+                    if event.state() != ShortcutState::Pressed {
+                        return;
+                    }
+                    let id = shortcut.id();
+                    if id == ASK_ID.load(Ordering::SeqCst) {
+                        focus_notch(app.clone());
+                        let _ = app.emit_to("main", "hotkey", "ask");
+                    } else if id == OCR_ID.load(Ordering::SeqCst) {
+                        let _ = app.emit_to("main", "hotkey", "ocr");
+                    }
+                })
+                .build(),
+        )
+        .manage(hover::HoverState::default())
+        .manage(clip::ClipState::default())
+        .manage(media::MediaCtl::default())
+        .manage(HotkeyStatus::default())
+        .invoke_handler(tauri::generate_handler![
+            hover::set_hit_rect,
+            hover::notch_ready,
+            hover::set_hide_fullscreen,
+            media::media_cmd,
+            media::media_state,
+            net::fetch_text,
+            net::gemini_generate,
+            net::gemini_models,
+            secret::api_key_status,
+            secret::set_api_key,
+            storage::load_json,
+            storage::save_json,
+            clip::clip_history,
+            clip::clip_clear,
+            clip::clip_remove,
+            clip::clip_set_enabled,
+            clip::copy_text,
+            clip::read_clipboard,
+            ocr::ocr_capture,
+            ocr::ocr_cancel,
+            open_settings,
+            show_window,
+            focus_notch,
+            release_focus,
+            get_autostart,
+            set_autostart,
+            open_url,
+            open_path,
+            reveal_path,
+            path_exists,
+            set_notch_hidden,
+            hotkey_status,
+            log_js,
+            quit_app,
+        ])
+        .setup(|app| {
+            let handle = app.handle().clone();
+
+            // Pengaturan awal dari file agar perilaku sudah benar sebelum tampilan dimuat.
+            let settings = storage::read(&handle, "settings");
+            let flag = |k: &str, d: bool| {
+                settings.as_ref().and_then(|s| s.get(k)).and_then(|v| v.as_bool()).unwrap_or(d)
+            };
+            app.state::<hover::HoverState>()
+                .hide_fullscreen
+                .store(flag("hideFullscreen", true), Ordering::SeqCst);
+            app.state::<clip::ClipState>()
+                .enabled
+                .store(flag("clipboardHistory", true), Ordering::SeqCst);
+
+            // Saat pertama kali dipakai, nyalakan otomatis bersama Windows.
+            // Versi pengembangan tidak didaftarkan agar tidak tertinggal di registri.
+            if cfg!(debug_assertions) {
+                // lewati
+            } else if storage::read(&handle, "first_run").is_none() {
+                let _ = autostart::enable();
+                let _ = storage::save_json(handle.clone(), "first_run".into(), serde_json::json!({ "done": true }));
+            } else {
+                autostart::repair();
+            }
+
+            if let Some(w) = app.get_webview_window("main") {
+                if let Ok(raw) = w.hwnd() {
+                    let h = win::hwnd(raw.0 as isize);
+                    win::enforce_style(h, true);
+                    win::place_top_center(h, hover::WIN_W, hover::WIN_H);
+                }
+            }
+
+            build_tray(&handle)?;
+            register_hotkeys(&handle);
+            hover::start(handle.clone());
+            media::start(handle.clone());
+            clip::start(handle);
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("gagal menjalankan Poniku");
+}

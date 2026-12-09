@@ -1,0 +1,1007 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { fade } from "svelte/transition";
+  import { getVersion } from "@tauri-apps/api/app";
+  import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+  import Palette from "@lucide/svelte/icons/palette";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
+  import MoonStar from "@lucide/svelte/icons/moon-star";
+  import CalendarDays from "@lucide/svelte/icons/calendar-days";
+  import Timer from "@lucide/svelte/icons/timer";
+  import Keyboard from "@lucide/svelte/icons/keyboard";
+  import Info from "@lucide/svelte/icons/info";
+  import Search from "@lucide/svelte/icons/search";
+  import MapPin from "@lucide/svelte/icons/map-pin";
+  import CircleCheck from "@lucide/svelte/icons/circle-check";
+  import CircleX from "@lucide/svelte/icons/circle-x";
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
+  import Check from "@lucide/svelte/icons/check";
+  import { hotkeyStatus, invoke, listen, openUrl, type HotkeyInfo } from "../lib/api";
+  import {
+    ACCENTS,
+    DEFAULT_SETTINGS,
+    LANGUAGES,
+    normalize,
+    saveSettings,
+    type Accent,
+    type Place,
+    type Settings,
+    type Theme,
+  } from "../lib/settings";
+  import { METHODS } from "../lib/prayer";
+  import { searchPlaces } from "../lib/geocode";
+  import { loadIcs, parseIcs } from "../lib/calendar";
+  import { testKey, toError, resetModel } from "../lib/gemini";
+  import iconUrl from "../assets/icon.svg";
+  import Toggle from "./Toggle.svelte";
+  import Row from "./Row.svelte";
+  import Stepper from "./Stepper.svelte";
+
+  type Section = "general" | "look" | "ai" | "prayer" | "calendar" | "focus" | "keys" | "about";
+  const sections: { id: Section; label: string; icon: typeof Info; color: string }[] = [
+    { id: "general", label: "Umum", icon: SlidersHorizontal, color: "#8e8e93" },
+    { id: "look", label: "Tampilan", icon: Palette, color: "#0a84ff" },
+    { id: "ai", label: "Tanya AI", icon: Sparkles, color: "#bf5af2" },
+    { id: "prayer", label: "Sholat & Cuaca", icon: MoonStar, color: "#30b0c7" },
+    { id: "calendar", label: "Kalender", icon: CalendarDays, color: "#ff453a" },
+    { id: "focus", label: "Fokus & Air", icon: Timer, color: "#ff9f0a" },
+    { id: "keys", label: "Pintasan", icon: Keyboard, color: "#636366" },
+    { id: "about", label: "Tentang", icon: Info, color: "#34c759" },
+  ];
+
+  let s = $state<Settings>({ ...DEFAULT_SETTINGS });
+  let loaded = $state(false);
+  let section = $state<Section>("general");
+  let autostart = $state(false);
+  let version = $state("");
+  let hotkeys = $state<HotkeyInfo[]>([]);
+
+  const accentColor = $derived(ACCENTS[s.accent].color);
+
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => saveSettings($state.snapshot(s) as Settings).catch(() => {}), 250);
+  }
+
+  onMount(() => {
+    const hash = location.hash.replace("#", "") as Section;
+    if (sections.some((x) => x.id === hash)) section = hash;
+    let off: (() => void) | undefined;
+    (async () => {
+      s = normalize(await invoke("load_json", { name: "settings" }).catch(() => null));
+      loaded = true;
+      autostart = await invoke<boolean>("get_autostart").catch(() => false);
+      version = await getVersion().catch(() => "");
+      hotkeys = await hotkeyStatus();
+      off = await listen<string>("settings-section", (e) => {
+        if (sections.some((x) => x.id === e.payload)) section = e.payload as Section;
+      });
+      requestAnimationFrame(() => invoke("show_window").catch(() => {}));
+      refreshKey();
+    })();
+    return () => off?.();
+  });
+
+  /* ---------- Umum ---------- */
+  function setAutostart(v: boolean) {
+    invoke("set_autostart", { on: v }).catch(() => (autostart = !v));
+  }
+  function setHideFullscreen(v: boolean) {
+    s.hideFullscreen = v;
+    invoke("set_hide_fullscreen", { on: v }).catch(() => {});
+    save();
+  }
+  function setClipboard(v: boolean) {
+    s.clipboardHistory = v;
+    invoke("clip_set_enabled", { on: v }).catch(() => {});
+    save();
+  }
+  const delays: [Settings["hoverDelay"], string][] = [
+    ["fast", "Cepat"],
+    ["normal", "Normal"],
+    ["slow", "Lambat"],
+  ];
+
+  /* ---------- Tampilan ---------- */
+  const themes: { id: Theme; label: string; sub: string }[] = [
+    { id: "macos", label: "macOS", sub: "Grafit lembut" },
+    { id: "black", label: "Hitam", sub: "Pekat, menyatu" },
+    { id: "artwork", label: "Warna sampul", sub: "Ikut warna lagu" },
+  ];
+
+  /* ---------- AI ---------- */
+  let keyInput = $state("");
+  let keyStatus = $state<{ set: boolean; hint: string }>({ set: false, hint: "" });
+  let keyTest = $state<{ state: "idle" | "testing" | "ok" | "fail"; msg: string }>({ state: "idle", msg: "" });
+  let models = $state<string[]>([]);
+
+  async function refreshKey() {
+    keyStatus = await invoke<{ set: boolean; hint: string }>("api_key_status").catch(() => ({ set: false, hint: "" }));
+    if (keyStatus.set) {
+      models = await invoke<string[]>("gemini_models")
+        .then((m) => m.filter((x) => x.startsWith("gemini")).sort((a, b) => b.localeCompare(a, undefined, { numeric: true })))
+        .catch(() => []);
+    }
+  }
+  async function saveKey() {
+    const k = keyInput.trim();
+    if (!k) return;
+    try {
+      await invoke("set_api_key", { key: k });
+    } catch (e) {
+      keyTest = { state: "fail", msg: String(e) };
+      return;
+    }
+    keyInput = "";
+    resetModel();
+    await refreshKey();
+    await runTest();
+  }
+  async function removeKey() {
+    await invoke("set_api_key", { key: "" }).catch(() => {});
+    keyTest = { state: "idle", msg: "" };
+    models = [];
+    await refreshKey();
+  }
+  async function runTest() {
+    keyTest = { state: "testing", msg: "" };
+    try {
+      await testKey(s.aiModel);
+      keyTest = { state: "ok", msg: "Kunci berfungsi. Tanya AI siap dipakai." };
+    } catch (e) {
+      keyTest = { state: "fail", msg: toError(e).message };
+    }
+  }
+
+  /* ---------- Sholat ---------- */
+  let placeQuery = $state("");
+  let placeResults = $state<Place[]>([]);
+  let placeBusy = $state(false);
+  let placeError = $state("");
+  let placeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function onPlaceInput() {
+    clearTimeout(placeTimer);
+    placeError = "";
+    if (placeQuery.trim().length < 2) {
+      placeResults = [];
+      return;
+    }
+    const q = placeQuery;
+    placeTimer = setTimeout(async () => {
+      placeBusy = true;
+      try {
+        const r = await searchPlaces(q);
+        if (q !== placeQuery) return;
+        placeResults = r;
+        if (!r.length) placeError = "Lokasi tidak ditemukan";
+      } catch {
+        placeError = "Gagal mencari. Periksa internet Anda.";
+      } finally {
+        placeBusy = false;
+      }
+    }, 350);
+  }
+  function pickPlace(p: Place) {
+    s.place = p;
+    placeQuery = "";
+    placeResults = [];
+    save();
+  }
+  function setMethod(m: string) {
+    s.prayerMethod = m;
+    s.prayerAdjust = METHODS[m]?.defaultAdjust ?? 0;
+    save();
+  }
+  const units: ["c" | "f", string][] = [
+    ["c", "Celsius"],
+    ["f", "Fahrenheit"],
+  ];
+
+  /* ---------- Kalender ---------- */
+  let icalDraft = $state("");
+  let icalTest = $state<{ state: "idle" | "testing" | "ok" | "fail"; msg: string }>({ state: "idle", msg: "" });
+  let icalSynced = false;
+  $effect(() => {
+    if (loaded && !icalSynced) {
+      icalDraft = s.icalUrl;
+      icalSynced = true;
+    }
+  });
+  async function saveIcal() {
+    const url = icalDraft.trim();
+    if (!url) {
+      s.icalUrl = "";
+      icalTest = { state: "idle", msg: "" };
+      save();
+      return;
+    }
+    icalTest = { state: "testing", msg: "" };
+    try {
+      const text = await loadIcs(url, true);
+      const now = new Date();
+      const n = parseIcs(text, now, new Date(now.getTime() + 30 * 86_400_000)).length;
+      s.icalUrl = url;
+      save();
+      icalTest = { state: "ok", msg: `Terhubung. ${n} acara dalam 30 hari ke depan.` };
+    } catch (e) {
+      icalTest = { state: "fail", msg: e instanceof Error ? e.message : String(e) };
+    }
+  }
+</script>
+
+<div class="app" style:--accent={accentColor}>
+  <aside>
+    <div class="brand">
+      <img src={iconUrl} alt="" width="28" height="28" />
+      <span>Poniku</span>
+    </div>
+    <nav>
+      {#each sections as x (x.id)}
+        <button class:on={section === x.id} onclick={() => (section = x.id)}>
+          <span class="ic" style:background={x.color}><x.icon size={13} strokeWidth={2.3} color="#fff" /></span>
+          {x.label}
+        </button>
+      {/each}
+    </nav>
+  </aside>
+
+  <main>
+    {#if loaded}
+      {#key section}
+        <div class="page" in:fade={{ duration: 160 }}>
+          {#if section === "general"}
+            <h1>Umum</h1>
+            <div class="group">
+              <Row label="Jalankan saat Windows menyala" sub="Poniku langsung siap setiap kali laptop dinyalakan.">
+                <Toggle label="Jalankan saat Windows menyala" bind:checked={autostart} onchange={setAutostart} />
+              </Row>
+              <Row label="Sembunyikan saat layar penuh" sub="Poni tidak menutupi video, game, atau presentasi.">
+                <Toggle label="Sembunyikan saat layar penuh" checked={s.hideFullscreen} onchange={setHideFullscreen} />
+              </Row>
+              <Row label="Buka saat kursor menyentuh">
+                <div class="seg">
+                  {#each delays as [v, l] (v)}
+                    <button
+                      class:on={s.hoverDelay === v}
+                      onclick={() => {
+                        s.hoverDelay = v;
+                        save();
+                      }}>{l}</button
+                    >
+                  {/each}
+                </div>
+              </Row>
+            </div>
+            <div class="group">
+              <Row label="Lirik di poni" sub="Saat lagu diputar, baris lirik berjalan di poni yang tertutup.">
+                <Toggle label="Lirik di poni" bind:checked={s.lyricsInNotch} onchange={save} />
+              </Row>
+              <Row
+                label="Riwayat clipboard"
+                sub="Menyimpan 25 teks terakhir yang Anda salin, hanya di memori. Isi dari pengelola kata sandi dilewati."
+              >
+                <Toggle label="Riwayat clipboard" checked={s.clipboardHistory} onchange={setClipboard} />
+              </Row>
+              <Row label="Bunyi pengingat" sub="Lonceng lembut saat Pomodoro selesai dan masuk waktu sholat.">
+                <Toggle label="Bunyi pengingat" bind:checked={s.chime} onchange={save} />
+              </Row>
+            </div>
+          {:else if section === "look"}
+            <h1>Tampilan</h1>
+            <div class="themes">
+              {#each themes as t (t.id)}
+                <button
+                  class="theme"
+                  class:on={s.theme === t.id}
+                  onclick={() => {
+                    s.theme = t.id;
+                    save();
+                  }}
+                >
+                  <div class="preview" data-theme={t.id}>
+                    <div class="pv-notch">
+                      <span class="pv-art"></span>
+                      <span class="pv-line"></span>
+                      <span class="pv-eq"><i></i><i></i><i></i></span>
+                    </div>
+                  </div>
+                  <div class="tlabel">{t.label}</div>
+                  <div class="tsub">{t.sub}</div>
+                </button>
+              {/each}
+            </div>
+            <div class="group">
+              <Row
+                label="Warna aksen"
+                sub={s.theme === "artwork" ? "Gaya Warna sampul memakai warna dari sampul lagu." : ACCENTS[s.accent].label}
+              >
+                <div class="swatches">
+                  {#each Object.entries(ACCENTS) as [k, a] (k)}
+                    <button
+                      class="sw"
+                      class:on={s.accent === k}
+                      style:background={a.color}
+                      title={a.label}
+                      aria-label={a.label}
+                      onclick={() => {
+                        s.accent = k as Accent;
+                        save();
+                      }}
+                    >
+                      {#if s.accent === k}<Check size={11} strokeWidth={3.2} color={k === "yellow" ? "#1c1c1e" : "#fff"} />{/if}
+                    </button>
+                  {/each}
+                </div>
+              </Row>
+              <Row label="Kurangi gerakan" sub="Matikan animasi pegas dan transisi.">
+                <Toggle label="Kurangi gerakan" bind:checked={s.reduceMotion} onchange={save} />
+              </Row>
+            </div>
+          {:else if section === "ai"}
+            <h1>Tanya AI</h1>
+            <p class="lead">Poniku memakai Google Gemini untuk menjawab dan menerjemahkan. Kuncinya gratis dan milik Anda sendiri.</p>
+            <div class="group">
+              <Row label="Kunci Gemini" sub={keyStatus.set ? `Tersimpan terenkripsi (${keyStatus.hint})` : "Belum diatur"}>
+                {#if keyStatus.set}
+                  <button class="btn" onclick={runTest} disabled={keyTest.state === "testing"}>Uji</button>
+                  <button class="btn" onclick={removeKey}>Hapus</button>
+                {/if}
+              </Row>
+              <Row label={keyStatus.set ? "Ganti kunci" : "Tempel kunci di sini"} stack>
+                <form
+                  class="inline"
+                  onsubmit={(e) => {
+                    e.preventDefault();
+                    saveKey();
+                  }}
+                >
+                  <input class="input" type="password" bind:value={keyInput} placeholder="AIza…" autocomplete="off" spellcheck="false" />
+                  <button class="btn primary" type="submit" disabled={!keyInput.trim()}>Simpan</button>
+                </form>
+                {#if keyTest.state !== "idle"}
+                  <div class="status" data-state={keyTest.state}>
+                    {#if keyTest.state === "testing"}<LoaderCircle size={14} class="spin" /> Menguji kunci…
+                    {:else if keyTest.state === "ok"}<CircleCheck size={14} /> {keyTest.msg}
+                    {:else}<CircleX size={14} /> {keyTest.msg}{/if}
+                  </div>
+                {/if}
+              </Row>
+            </div>
+            <div class="help">
+              <div class="help-title">Cara mendapatkan kunci gratis</div>
+              <ol>
+                <li>Buka Google AI Studio, lalu masuk dengan akun Google Anda.</li>
+                <li>Klik <b>Create API key</b>, lalu salin kuncinya.</li>
+                <li>Tempel di kolom di atas, lalu klik <b>Simpan</b>.</li>
+              </ol>
+              <button class="btn" onclick={() => openUrl("https://aistudio.google.com/apikey")}
+                >Buka Google AI Studio <ExternalLink size={12} /></button
+              >
+            </div>
+            <div class="group">
+              <Row label="Model" sub="Bila model ini tidak tersedia, Poniku memilih model flash terbaru secara otomatis.">
+                <input
+                  class="input narrow"
+                  list="models"
+                  bind:value={s.aiModel}
+                  onchange={() => {
+                    resetModel();
+                    save();
+                  }}
+                  spellcheck="false"
+                />
+                <datalist id="models">
+                  {#each models as m (m)}<option value={m}></option>{/each}
+                </datalist>
+              </Row>
+              <Row label="Bahasa jawaban">
+                <select class="select" bind:value={s.aiLanguage} onchange={save}>
+                  <option value="Bahasa Indonesia">Indonesia</option>
+                  <option value="English">Inggris</option>
+                </select>
+              </Row>
+              <Row label="Terjemahkan ke">
+                <select class="select" bind:value={s.translateTarget} onchange={save}>
+                  {#each LANGUAGES as l (l.code)}<option value={l.code}>{l.label}</option>{/each}
+                </select>
+              </Row>
+            </div>
+            <p class="note">
+              Teks yang Anda tanyakan atau terjemahkan dikirim ke Google Gemini. Pada paket gratis, Google dapat memakai teks tersebut untuk
+              meningkatkan layanannya. Jangan kirim data rahasia.
+            </p>
+          {:else if section === "prayer"}
+            <h1>Sholat & Cuaca</h1>
+            <div class="group">
+              <Row label="Lokasi" sub="{s.place.name}{s.place.region ? ` · ${s.place.region}` : ''}" stack>
+                <div class="search">
+                  <Search size={14} />
+                  <input bind:value={placeQuery} oninput={onPlaceInput} placeholder="Cari kota atau kabupaten" spellcheck="false" />
+                  {#if placeBusy}<LoaderCircle size={14} class="spin" />{/if}
+                </div>
+                {#if placeResults.length}
+                  <ul class="results">
+                    {#each placeResults as p (p.lat + "," + p.lon)}
+                      <li>
+                        <button onclick={() => pickPlace(p)}>
+                          <MapPin size={13} />
+                          <span class="pname">{p.name}</span>
+                          <span class="pregion">{p.region}</span>
+                        </button>
+                      </li>
+                    {/each}
+                  </ul>
+                {:else if placeError}
+                  <div class="status" data-state="fail">{placeError}</div>
+                {/if}
+              </Row>
+            </div>
+            <div class="group">
+              <Row label="Metode perhitungan">
+                <select class="select" value={s.prayerMethod} onchange={(e) => setMethod(e.currentTarget.value)}>
+                  {#each Object.entries(METHODS) as [k, m] (k)}<option value={k}>{m.label}</option>{/each}
+                </select>
+              </Row>
+              <Row label="Penyesuaian (ihtiyat)" sub="Kemenag menambahkan 2 menit sebagai kehati-hatian.">
+                <Stepper bind:value={s.prayerAdjust} min={-10} max={10} suffix=" mnt" onchange={save} />
+              </Row>
+              <Row label="Pengingat waktu sholat" sub="Poni memberi tahu saat masuk waktu sholat.">
+                <Toggle label="Pengingat waktu sholat" bind:checked={s.prayerReminder} onchange={save} />
+              </Row>
+              <Row label="Satuan suhu">
+                <div class="seg">
+                  {#each units as [v, l] (v)}
+                    <button
+                      class:on={s.tempUnit === v}
+                      onclick={() => {
+                        s.tempUnit = v;
+                        save();
+                      }}>{l}</button
+                    >
+                  {/each}
+                </div>
+              </Row>
+            </div>
+            <p class="note">
+              Waktu sholat dihitung di laptop ini dari posisi matahari. Data cuaca dari MET Norway (CC BY 4.0), pencarian lokasi dari
+              Open-Meteo.
+            </p>
+          {:else if section === "calendar"}
+            <h1>Kalender</h1>
+            <p class="lead">Tampilkan acara Google Calendar, atau kalender lain berformat iCal, di poni.</p>
+            <div class="group">
+              <Row label="Alamat iCal rahasia" stack>
+                <form
+                  class="inline"
+                  onsubmit={(e) => {
+                    e.preventDefault();
+                    saveIcal();
+                  }}
+                >
+                  <input
+                    class="input"
+                    bind:value={icalDraft}
+                    placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"
+                    spellcheck="false"
+                  />
+                  <button class="btn primary" type="submit" disabled={icalTest.state === "testing"}
+                    >{icalDraft.trim() ? "Simpan" : "Lepas"}</button
+                  >
+                </form>
+                {#if icalTest.state !== "idle"}
+                  <div class="status" data-state={icalTest.state}>
+                    {#if icalTest.state === "testing"}<LoaderCircle size={14} class="spin" /> Memeriksa kalender…
+                    {:else if icalTest.state === "ok"}<CircleCheck size={14} /> {icalTest.msg}
+                    {:else}<CircleX size={14} /> {icalTest.msg}{/if}
+                  </div>
+                {/if}
+              </Row>
+            </div>
+            <div class="help">
+              <div class="help-title">Cara mengambil alamatnya dari Google Calendar</div>
+              <ol>
+                <li>Buka Google Calendar di browser, klik ikon roda gigi, lalu <b>Setelan</b>.</li>
+                <li>Di kiri, pilih kalender Anda di bagian <b>Setelan untuk kalender saya</b>.</li>
+                <li>Gulir ke <b>Integrasikan kalender</b>, lalu salin <b>Alamat rahasia dalam format iCal</b>.</li>
+              </ol>
+              <button class="btn" onclick={() => openUrl("https://calendar.google.com/calendar/r/settings")}
+                >Buka setelan Google Calendar <ExternalLink size={12} /></button
+              >
+            </div>
+            <p class="note">Alamat rahasia memberi akses baca ke kalender Anda. Poniku hanya menyimpannya di laptop ini.</p>
+          {:else if section === "focus"}
+            <h1>Fokus & Air</h1>
+            <div class="group">
+              <Row label="Durasi fokus"><Stepper bind:value={s.focusMin} min={1} max={120} suffix=" mnt" onchange={save} /></Row>
+              <Row label="Durasi istirahat"><Stepper bind:value={s.breakMin} min={1} max={60} suffix=" mnt" onchange={save} /></Row>
+            </div>
+            <div class="group">
+              <Row label="Target minum per hari" sub="Hitungan kembali ke nol setiap hari.">
+                <Stepper bind:value={s.waterGoal} min={1} max={20} suffix=" gelas" onchange={save} />
+              </Row>
+            </div>
+          {:else if section === "keys"}
+            <h1>Pintasan</h1>
+            <div class="group">
+              {#each hotkeys as h (h.keys)}
+                <Row
+                  label={h.action === "ask" ? "Buka Tanya AI" : "Salin teks dari layar"}
+                  sub={h.ok ? undefined : "Semua kombinasi sedang dipakai aplikasi lain. Tutup aplikasi itu, lalu jalankan ulang Poniku."}
+                >
+                  <span class="keys">
+                    {#each h.keys.split(" + ") as k, i (i)}{#if i > 0}<span class="plus">+</span>{/if}<kbd>{k}</kbd>{/each}
+                  </span>
+                  {#if !h.ok}<CircleX size={15} color="#ff453a" />{/if}
+                </Row>
+              {/each}
+              <Row label="Tutup poni"><span class="keys"><kbd>Esc</kbd></span></Row>
+              <Row label="Pindah tab di poni"><span class="keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd></span></Row>
+            </div>
+          {:else}
+            <h1>Tentang</h1>
+            <div class="about">
+              <img src={iconUrl} alt="" width="84" height="84" />
+              <div class="aname">Poniku</div>
+              <div class="aver">Versi {version}</div>
+              <p>Poni kecil yang hidup di bagian atas layar Windows. Semua data Anda disimpan di laptop ini, tanpa akun dan tanpa pelacakan.</p>
+              <div class="arow">
+                <button class="btn" onclick={() => openUrl("https://github.com/Rianfirnanda/poniku")}>Halaman GitHub <ExternalLink size={12} /></button>
+                <button class="btn" onclick={() => openUrl("https://github.com/Rianfirnanda/poniku/releases/latest")}
+                  >Cek versi terbaru <ExternalLink size={12} /></button
+                >
+              </div>
+            </div>
+            <div class="group">
+              <Row label="Lirik" sub="LRCLIB" />
+              <Row label="Cuaca" sub="MET Norway, lisensi CC BY 4.0" />
+              <Row label="Pencarian lokasi" sub="Open-Meteo" />
+              <Row label="Kurs mata uang" sub="ExchangeRate-API, cadangan Frankfurter" />
+              <Row label="Tanya AI dan terjemahan" sub="Google Gemini, memakai kunci Anda sendiri" />
+            </div>
+            <div class="group">
+              <Row label="Keluar dari Poniku" sub="Poni hilang sampai Poniku dijalankan lagi.">
+                <button class="btn danger" onclick={() => invoke("quit_app")}>Keluar</button>
+              </Row>
+            </div>
+          {/if}
+        </div>
+      {/key}
+    {/if}
+  </main>
+</div>
+
+<style>
+  .app {
+    display: flex;
+    height: 100%;
+  }
+  aside {
+    flex: none;
+    width: 216px;
+    background: var(--sidebar);
+    border-right: 0.5px solid var(--hair);
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 2px 8px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  nav {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  nav button {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 7px;
+    font-size: 13px;
+    text-align: left;
+    color: var(--text);
+  }
+  nav button:hover {
+    background: var(--sel);
+  }
+  nav button.on {
+    background: var(--accent);
+    color: #fff;
+  }
+  .ic {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.25);
+  }
+
+  main {
+    flex: 1;
+    overflow-y: auto;
+  }
+  .page {
+    max-width: 620px;
+    margin: 0 auto;
+    padding: 26px 30px 40px;
+  }
+  h1 {
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    margin-bottom: 16px;
+  }
+  .lead {
+    color: var(--text-2);
+    margin: -6px 0 16px;
+  }
+  .note {
+    font-size: 11.5px;
+    color: var(--text-3);
+    margin-top: -6px;
+    margin-bottom: 18px;
+    padding: 0 4px;
+  }
+  .group {
+    background: var(--card);
+    border-radius: 10px;
+    border: 0.5px solid var(--hair);
+    box-shadow: var(--shadow);
+    margin-bottom: 18px;
+    overflow: hidden;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 12px;
+    border-radius: 7px;
+    background: var(--fill);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .btn:hover {
+    filter: brightness(1.08);
+  }
+  .btn:active {
+    transform: scale(0.97);
+  }
+  .btn.primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn.danger {
+    color: #ff453a;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  .input,
+  .select {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 7px;
+    background: var(--field);
+    border: 0.5px solid var(--field-edge);
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+  }
+  .input {
+    flex: 1;
+    min-width: 0;
+  }
+  .input.narrow {
+    width: 220px;
+    flex: none;
+  }
+  .input:focus,
+  .select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+  .inline {
+    display: flex;
+    gap: 8px;
+  }
+
+  .seg {
+    display: flex;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--fill-2);
+  }
+  .seg button {
+    height: 24px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .seg button.on {
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  }
+
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .status[data-state="ok"] {
+    color: #248a3d;
+  }
+  .status[data-state="fail"] {
+    color: #d70015;
+  }
+  @media (prefers-color-scheme: dark) {
+    .status[data-state="ok"] {
+      color: #30d158;
+    }
+    .status[data-state="fail"] {
+      color: #ff453a;
+    }
+  }
+
+  .help {
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border: 0.5px solid color-mix(in srgb, var(--accent) 22%, transparent);
+    margin-bottom: 18px;
+  }
+  .help-title {
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .help ol {
+    margin: 0 0 10px 18px;
+    color: var(--text-2);
+    font-size: 12.5px;
+    line-height: 1.7;
+  }
+  .help b {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .themes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .theme {
+    text-align: center;
+    padding: 0;
+  }
+  .preview {
+    position: relative;
+    height: 86px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #5a7bd8, #b06ab3 60%, #f2a65a);
+    border: 2px solid transparent;
+    outline: 0.5px solid var(--hair);
+    display: flex;
+    justify-content: center;
+    transition: border-color 0.2s;
+    overflow: hidden;
+  }
+  .theme.on .preview {
+    border-color: var(--accent);
+  }
+  .pv-notch {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 0 0 10px 10px;
+    background: rgb(28 28 30 / 0.96);
+  }
+  .preview[data-theme="black"] .pv-notch {
+    background: #000;
+  }
+  .preview[data-theme="artwork"] .pv-notch {
+    background:
+      radial-gradient(100% 140% at 0 0, rgba(255, 120, 80, 0.55), transparent 60%),
+      radial-gradient(100% 140% at 100% 100%, rgba(140, 90, 255, 0.5), transparent 60%),
+      #111;
+  }
+  .pv-art {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: linear-gradient(135deg, #ff8a5b, #c85bff);
+  }
+  .pv-line {
+    width: 46px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.75);
+  }
+  .pv-eq {
+    display: flex;
+    gap: 1.5px;
+    align-items: center;
+  }
+  .pv-eq i {
+    width: 2px;
+    height: 8px;
+    border-radius: 1px;
+    background: var(--accent);
+  }
+  .preview[data-theme="artwork"] .pv-eq i {
+    background: #ff8a5b;
+  }
+  .pv-eq i:nth-child(2) {
+    height: 5px;
+  }
+  .tlabel {
+    margin-top: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .tsub {
+    font-size: 11px;
+    color: var(--text-2);
+  }
+
+  .swatches {
+    display: flex;
+    gap: 7px;
+  }
+  .sw {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.15);
+    transition: transform 0.2s var(--spring);
+  }
+  .sw:hover {
+    transform: scale(1.12);
+  }
+  .sw.on {
+    box-shadow:
+      0 0 0 2px var(--card),
+      0 0 0 3.5px color-mix(in srgb, var(--text) 30%, transparent);
+  }
+
+  .search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 7px;
+    background: var(--field);
+    border: 0.5px solid var(--field-edge);
+    color: var(--text-3);
+  }
+  .search:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+  .search input {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 13px;
+  }
+  .results {
+    list-style: none;
+    border-radius: 8px;
+    border: 0.5px solid var(--hair);
+    overflow: hidden;
+  }
+  .results button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    text-align: left;
+    color: var(--text-2);
+  }
+  .results li + li {
+    border-top: 0.5px solid var(--hair);
+  }
+  .results button:hover {
+    background: var(--sel);
+  }
+  .pname {
+    color: var(--text);
+    font-weight: 550;
+  }
+  .pregion {
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .keys {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .plus {
+    color: var(--text-3);
+    font-size: 11px;
+  }
+  kbd {
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 550;
+    min-width: 24px;
+    height: 22px;
+    padding: 0 7px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 6px;
+    background: var(--card);
+    border: 0.5px solid var(--field-edge);
+    box-shadow: 0 1px 0 var(--field-edge);
+  }
+
+  .about {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 6px 0 22px;
+  }
+  .aname {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-top: 10px;
+  }
+  .aver {
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .about p {
+    max-width: 420px;
+    margin: 10px 0 14px;
+    color: var(--text-2);
+  }
+  .arow {
+    display: flex;
+    gap: 8px;
+  }
+  :global(.spin) {
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+</style>

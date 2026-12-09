@@ -1,0 +1,264 @@
+import { invoke, listen, loadJson, saveJson } from "../lib/api";
+import { DEFAULT_SETTINGS, normalize, type Settings } from "../lib/settings";
+import { findLyrics, type Lyrics } from "../lib/lyrics";
+import { extractPalette } from "../lib/color";
+import { todayKey } from "../lib/format";
+import { chime } from "../lib/sound";
+
+export type Panel = "music" | "ask" | "today" | "calendar" | "prayer" | "tools";
+
+export interface MediaInfo {
+  present: boolean;
+  key: string;
+  title: string;
+  artist: string;
+  album: string;
+  app: string;
+  playing: boolean;
+  positionMs: number;
+  durationMs: number;
+  updatedMs: number;
+  canNext: boolean;
+  canPrev: boolean;
+  canSeek: boolean;
+}
+
+export type ToastIcon = "check" | "bell" | "timer" | "alert" | "scan" | "moon" | "coffee" | "copy" | "info";
+
+export interface ToastData {
+  id: number;
+  icon: ToastIcon;
+  title: string;
+  body?: string;
+  tone?: "accent" | "green" | "orange" | "red";
+}
+
+export interface Todo {
+  id: string;
+  text: string;
+  done: boolean;
+  day: string;
+}
+
+export interface ShelfItem {
+  path: string;
+  added: number;
+}
+
+class Store {
+  settings = $state<Settings>({ ...DEFAULT_SETTINGS });
+  panel = $state<Panel>("music");
+  open = $state(false);
+  pinned = $state(false);
+  hovered = $state(false);
+  focused = $state(false);
+  dragging = $state(false);
+  keyboard = $state(false);
+  busy = $state(0);
+  toast = $state<ToastData | null>(null);
+  now = $state(Date.now());
+
+  media = $state<MediaInfo | null>(null);
+  thumb = $state("");
+  thumbKey = $state("");
+  lyrics = $state<Lyrics | null>(null);
+  lyricsKey = $state("");
+  lyricsStatus = $state<"idle" | "loading" | "none" | "ok">("idle");
+
+  todos = $state<Todo[]>([]);
+  water = $state<{ day: string; count: number }>({ day: todayKey(), count: 0 });
+  shelf = $state<ShelfItem[]>([]);
+  clips = $state<string[]>([]);
+  ocrText = $state("");
+  ocrBusy = $state(false);
+
+  pomo = $state<{ mode: "focus" | "break"; running: boolean; endsAt: number; remaining: number }>({
+    mode: "focus",
+    running: false,
+    endsAt: 0,
+    remaining: DEFAULT_SETTINGS.focusMin * 60_000,
+  });
+
+  /** Posisi lagu saat ini, diperkirakan dari waktu pembaruan terakhir. */
+  get positionMs() {
+    const m = this.media;
+    if (!m || !m.present) return 0;
+    let p = m.positionMs + (m.playing ? Math.max(0, this.now - m.updatedMs) : 0);
+    if (m.durationMs > 0) p = Math.min(p, m.durationMs);
+    return Math.max(0, p);
+  }
+
+  get pomoLeft() {
+    return this.pomo.running ? Math.max(0, this.pomo.endsAt - this.now) : this.pomo.remaining;
+  }
+}
+
+export const store = new Store();
+
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+let toastSeq = 0;
+
+export function showToast(t: Omit<ToastData, "id">, ms = 4200) {
+  clearTimeout(toastTimer);
+  store.toast = { ...t, id: ++toastSeq };
+  toastTimer = setTimeout(() => (store.toast = null), ms);
+}
+
+export function dismissToast() {
+  clearTimeout(toastTimer);
+  store.toast = null;
+}
+
+/* ---------- Data tersimpan ---------- */
+
+function persist(name: string, value: unknown) {
+  saveJson(name, JSON.parse(JSON.stringify(value))).catch(() => {});
+}
+
+export function saveTodos() {
+  persist("todos", store.todos);
+}
+export function saveWater() {
+  persist("water", store.water);
+}
+export function saveShelf() {
+  persist("shelf", store.shelf);
+}
+
+export function addWater(delta: number) {
+  const day = todayKey();
+  if (store.water.day !== day) store.water = { day, count: 0 };
+  store.water.count = Math.max(0, Math.min(30, store.water.count + delta));
+  saveWater();
+}
+
+/* ---------- Pomodoro ---------- */
+
+export function pomoDuration(mode: "focus" | "break") {
+  return (mode === "focus" ? store.settings.focusMin : store.settings.breakMin) * 60_000;
+}
+
+export function pomoToggle() {
+  const p = store.pomo;
+  if (p.running) {
+    p.remaining = Math.max(0, p.endsAt - Date.now());
+    p.running = false;
+  } else {
+    if (p.remaining <= 0) p.remaining = pomoDuration(p.mode);
+    p.endsAt = Date.now() + p.remaining;
+    p.running = true;
+  }
+}
+
+export function pomoReset(mode = store.pomo.mode) {
+  store.pomo = { mode, running: false, endsAt: 0, remaining: pomoDuration(mode) };
+}
+
+function pomoTick() {
+  const p = store.pomo;
+  if (!p.running || Date.now() < p.endsAt) return;
+  const finished = p.mode;
+  const next = finished === "focus" ? "break" : "focus";
+  store.pomo = { mode: next, running: false, endsAt: 0, remaining: pomoDuration(next) };
+  if (store.settings.chime) chime("done");
+  showToast(
+    finished === "focus"
+      ? { icon: "coffee", title: "Sesi fokus selesai", body: `Istirahat ${store.settings.breakMin} menit dulu.`, tone: "green" }
+      : { icon: "timer", title: "Istirahat selesai", body: "Siap mulai sesi fokus berikutnya.", tone: "accent" },
+    7000,
+  );
+}
+
+/* ---------- Musik & lirik ---------- */
+
+async function loadLyricsFor(m: MediaInfo) {
+  const key = m.key;
+  store.lyricsKey = key;
+  store.lyrics = null;
+  store.lyricsStatus = "loading";
+  // Tunggu sebentar: beberapa pemutar memperbarui durasi setelah judul.
+  await new Promise((r) => setTimeout(r, 600));
+  if (store.lyricsKey !== key) return;
+  const cur = store.media;
+  const res = await findLyrics(m.title, m.artist, cur?.key === key ? cur.durationMs : m.durationMs);
+  if (store.lyricsKey !== key) return;
+  store.lyrics = res;
+  store.lyricsStatus = res && (res.synced.length || res.plain.length) ? "ok" : "none";
+}
+
+function onMedia(m: MediaInfo) {
+  const prevKey = store.media?.key;
+  store.media = m;
+  if (!m.present) {
+    store.lyrics = null;
+    store.lyricsKey = "";
+    store.lyricsStatus = "idle";
+    return;
+  }
+  if (m.key !== prevKey && m.key !== store.lyricsKey) {
+    loadLyricsFor(m);
+  }
+  if (m.key !== store.thumbKey) {
+    store.thumb = "";
+  }
+}
+
+function onThumb(t: { key: string; src: string }) {
+  store.thumbKey = t.key;
+  store.thumb = t.src;
+  extractPalette(t.src).then((p) => {
+    if (!p || store.thumbKey !== t.key) return;
+    document.documentElement.style.setProperty("--art-1", p.primary);
+    document.documentElement.style.setProperty("--art-2", p.secondary);
+  });
+}
+
+export function retryLyrics() {
+  if (store.media?.present) loadLyricsFor(store.media);
+}
+
+/* ---------- Inisialisasi ---------- */
+
+export async function initStore() {
+  store.settings = normalize(await loadJson("settings"));
+  store.pomo.remaining = pomoDuration("focus");
+
+  const todos = await loadJson<Todo[]>("todos");
+  if (Array.isArray(todos)) {
+    // Tugas selesai dari hari sebelumnya dibersihkan otomatis.
+    const today = todayKey();
+    store.todos = todos.filter((t) => !(t.done && t.day !== today));
+  }
+  const water = await loadJson<{ day: string; count: number }>("water");
+  if (water && water.day === todayKey()) store.water = water;
+  const shelf = await loadJson<ShelfItem[]>("shelf");
+  if (Array.isArray(shelf)) {
+    const exists = await invoke<boolean[]>("path_exists", { paths: shelf.map((s) => s.path) }).catch(() => shelf.map(() => true));
+    store.shelf = shelf.filter((_, i) => exists[i]);
+  }
+
+  await listen<{ name: string; value: unknown }>("data-changed", (e) => {
+    if (e.payload.name === "settings") {
+      const prev = store.settings;
+      store.settings = normalize(e.payload.value);
+      if (!store.pomo.running && (prev.focusMin !== store.settings.focusMin || prev.breakMin !== store.settings.breakMin)) {
+        pomoReset(store.pomo.mode);
+      }
+    }
+  });
+  await listen<MediaInfo>("media", (e) => onMedia(e.payload));
+  await listen<{ key: string; src: string }>("media-thumb", (e) => onThumb(e.payload));
+  await listen<string[]>("clip-history", (e) => (store.clips = e.payload));
+
+  const snap = await invoke<{ info: MediaInfo; thumb: { key: string; src: string } | null }>("media_state").catch(() => null);
+  if (snap) {
+    onMedia(snap.info);
+    if (snap.thumb) onThumb(snap.thumb);
+  }
+  store.clips = await invoke<string[]>("clip_history").catch(() => []);
+
+  setInterval(() => {
+    store.now = Date.now();
+    pomoTick();
+  }, 250);
+}

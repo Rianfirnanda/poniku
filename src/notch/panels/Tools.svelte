@@ -1,0 +1,336 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { flip } from "svelte/animate";
+  import { fade } from "svelte/transition";
+  import ClipboardList from "@lucide/svelte/icons/clipboard-list";
+  import Inbox from "@lucide/svelte/icons/inbox";
+  import ScanText from "@lucide/svelte/icons/scan-text";
+  import X from "@lucide/svelte/icons/x";
+  import Copy from "@lucide/svelte/icons/copy";
+  import FolderOpen from "@lucide/svelte/icons/folder-open";
+  import FileIcon from "@lucide/svelte/icons/file";
+  import FileText from "@lucide/svelte/icons/file-text";
+  import FileImage from "@lucide/svelte/icons/file-image";
+  import FileArchive from "@lucide/svelte/icons/file-archive";
+  import FileCode from "@lucide/svelte/icons/file-code";
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { hotkeyLabel, invoke, openSettings } from "../../lib/api";
+  import { fileExt, fileName } from "../../lib/format";
+  import { store, saveShelf, showToast } from "../state.svelte";
+  import { cancelOcr, copyWithToast, startOcr } from "../actions";
+
+  type Tab = "clip" | "shelf" | "ocr";
+  let tab = $state<Tab>("clip");
+  let ocrKeys = $state("");
+
+  onMount(() => {
+    hotkeyLabel("ocr").then((k) => (ocrKeys = k));
+    const h = (e: Event) => (tab = (e as CustomEvent<Tab>).detail);
+    window.addEventListener("poniku:tools-tab", h);
+    if (store.dragging) tab = "shelf";
+    return () => window.removeEventListener("poniku:tools-tab", h);
+  });
+
+  const tabs: { id: Tab; label: string; icon: typeof Inbox }[] = [
+    { id: "clip", label: "Clipboard", icon: ClipboardList },
+    { id: "shelf", label: "Shelf", icon: Inbox },
+    { id: "ocr", label: "Teks dari layar", icon: ScanText },
+  ];
+
+  function iconFor(path: string) {
+    const e = fileExt(path);
+    if (["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "heic", "ico"].includes(e)) return FileImage;
+    if (["zip", "rar", "7z", "tar", "gz"].includes(e)) return FileArchive;
+    if (["txt", "md", "doc", "docx", "pdf", "rtf", "odt", "xls", "xlsx", "csv", "ppt", "pptx"].includes(e)) return FileText;
+    if (["js", "ts", "py", "rs", "html", "css", "json", "xml", "java", "c", "cpp", "go", "php"].includes(e)) return FileCode;
+    return FileIcon;
+  }
+
+  async function openItem(path: string) {
+    try {
+      await invoke("open_path", { path });
+    } catch {
+      showToast({ icon: "alert", title: "File tidak ditemukan", body: fileName(path), tone: "orange" });
+      removeItem(path);
+    }
+  }
+  async function reveal(path: string) {
+    await invoke("reveal_path", { path }).catch(() => removeItem(path));
+  }
+  function removeItem(path: string) {
+    store.shelf = store.shelf.filter((s) => s.path !== path);
+    saveShelf();
+  }
+  function clearShelf() {
+    store.shelf = [];
+    saveShelf();
+  }
+
+  function preview(t: string) {
+    return t.replace(/\s+/g, " ").trim();
+  }
+</script>
+
+<div class="tools">
+  <div class="sub-tabs">
+    {#each tabs as t (t.id)}
+      <button class:on={tab === t.id} onclick={() => (tab = t.id)}>
+        <t.icon size={13} strokeWidth={2.1} />{t.label}
+      </button>
+    {/each}
+  </div>
+
+  {#if tab === "clip"}
+    {#if !store.settings.clipboardHistory}
+      <div class="empty">
+        <div class="title">Riwayat clipboard dimatikan</div>
+        <div class="sub">Nyalakan di Pengaturan untuk menyimpan teks yang Anda salin selama Poniku berjalan.</div>
+        <button class="btn" onclick={() => openSettings("general")}>Buka Pengaturan</button>
+      </div>
+    {:else if store.clips.length === 0}
+      <div class="empty">
+        <div class="title">Riwayat masih kosong</div>
+        <div class="sub">Teks yang Anda salin akan muncul di sini. Riwayat hanya disimpan di memori dan hilang saat Poniku ditutup.</div>
+      </div>
+    {:else}
+      <div class="list-head">
+        <span class="label">{store.clips.length} item terakhir</span>
+        <button class="link small" onclick={() => invoke("clip_clear")}>Hapus semua</button>
+      </div>
+      <ul class="clips scroll">
+        {#each store.clips as c, i (c)}
+          <li animate:flip={{ duration: 250 }} in:fade={{ duration: 150 }}>
+            <button class="clip" title="Klik untuk menyalin" onclick={() => copyWithToast(c)}>
+              <span class="ctext">{preview(c)}</span>
+              <span class="cmeta">{c.length} karakter</span>
+            </button>
+            <button class="icon-btn" title="Salin" onclick={() => copyWithToast(c)}><Copy size={13} strokeWidth={2.1} /></button>
+            <button class="icon-btn" title="Hapus" onclick={() => invoke("clip_remove", { index: i })}><X size={13} strokeWidth={2.2} /></button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  {:else if tab === "shelf"}
+    <div class="drop" class:active={store.dragging}>
+      <Inbox size={18} strokeWidth={2} />
+      <span>{store.dragging ? "Lepaskan untuk menyimpan di Shelf" : "Seret file ke poni untuk disimpan sementara di sini"}</span>
+    </div>
+    {#if store.shelf.length}
+      <div class="list-head">
+        <span class="label">{store.shelf.length} file</span>
+        <button class="link small" onclick={clearShelf}>Kosongkan</button>
+      </div>
+      <ul class="files scroll">
+        {#each store.shelf as f (f.path)}
+          {@const Icon = iconFor(f.path)}
+          <li animate:flip={{ duration: 250 }} in:fade={{ duration: 150 }}>
+            <button class="file" title={f.path} onclick={() => openItem(f.path)}>
+              <span class="ficon"><Icon size={16} strokeWidth={1.9} /></span>
+              <span class="fname">{fileName(f.path)}</span>
+            </button>
+            <button class="icon-btn" title="Tampilkan di folder" onclick={() => reveal(f.path)}><FolderOpen size={13} strokeWidth={2.1} /></button>
+            <button class="icon-btn" title="Hapus dari Shelf" onclick={() => removeItem(f.path)}><X size={13} strokeWidth={2.2} /></button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  {:else}
+    <div class="ocr">
+      <span class="oicon"><ScanText size={20} strokeWidth={2} /></span>
+      <div class="otext">
+        <div class="otitle">Salin teks dari mana saja di layar</div>
+        <div class="osub">Pilih area, teksnya langsung tersalin. Dibaca di laptop ini, tanpa internet.{#if ocrKeys} Pintasan: {ocrKeys}{/if}</div>
+      </div>
+      {#if store.ocrBusy}
+        <button class="btn" onclick={cancelOcr}><LoaderCircle size={12} class="spin" /> Batal</button>
+      {:else}
+        <button class="btn primary" onclick={startOcr}>Pilih area</button>
+      {/if}
+    </div>
+    {#if store.ocrText}
+      <div class="ocr-result">
+        <div class="list-head">
+          <span class="label">Hasil terakhir</span>
+          <button class="btn" onclick={() => copyWithToast(store.ocrText)}><Copy size={12} strokeWidth={2.2} /> Salin</button>
+        </div>
+        <div class="otres scroll">{store.ocrText}</div>
+      </div>
+    {/if}
+  {/if}
+</div>
+
+<style>
+  .tools {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .sub-tabs {
+    display: flex;
+    gap: 4px;
+  }
+  .sub-tabs button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 11px;
+    border-radius: 13px;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--text-2);
+    transition: all 0.15s;
+  }
+  .sub-tabs button:hover {
+    color: var(--text);
+    background: var(--fill-3);
+  }
+  .sub-tabs button.on {
+    color: var(--text);
+    background: var(--fill);
+  }
+  .list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px;
+  }
+  .small {
+    font-size: 12px;
+  }
+  ul {
+    list-style: none;
+  }
+  .clips,
+  .files {
+    max-height: 236px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding-right: 4px;
+    border-radius: 9px;
+    transition: background 0.15s;
+  }
+  li:hover {
+    background: var(--fill-3);
+  }
+  li .icon-btn {
+    width: 26px;
+    height: 26px;
+    opacity: 0;
+  }
+  li:hover .icon-btn {
+    opacity: 1;
+  }
+  .clip,
+  .file {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    padding: 7px 8px;
+  }
+  .clip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+  .ctext {
+    max-width: 100%;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cmeta {
+    font-size: 10.5px;
+    color: var(--text-3);
+  }
+  .ficon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--fill-2);
+    color: var(--accent);
+  }
+  .fname {
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .drop {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 64px;
+    border-radius: 12px;
+    border: 1.5px dashed var(--fill);
+    color: var(--text-2);
+    font-size: 12.5px;
+    transition: all 0.25s var(--spring);
+  }
+  .drop.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    transform: scale(1.01);
+  }
+  .ocr {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 14px;
+    background: var(--fill-3);
+    border: 0.5px solid var(--hair);
+  }
+  .oicon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--accent);
+  }
+  .otext {
+    flex: 1;
+    min-width: 0;
+  }
+  .otitle {
+    font-weight: 600;
+    font-size: 13.5px;
+  }
+  .osub {
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .ocr-result {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .otres {
+    max-height: 150px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--field);
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    user-select: text;
+  }
+</style>
