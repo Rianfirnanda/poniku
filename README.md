@@ -1,6 +1,10 @@
 # Poniku
 
-Poni hitam kecil di bagian atas layar Windows. Saat diam, poni menampilkan jam, lagu yang sedang diputar, baris lirik, atau hitung mundur Pomodoro. Arahkan kursor ke poni, poni akan melebar dengan animasi pegas: jam dan baterai di atas, halaman di tengah, dan titik halaman di bawah. Geser roda mouse atau tekan panah kiri dan kanan untuk berpindah halaman.
+Poni hitam kecil di bagian atas layar Windows. Saat diam, poni menampilkan jam, lagu yang sedang diputar, baris lirik, atau hitung mundur Pomodoro. Arahkan kursor ke poni, poni akan melebar dengan animasi pegas: jam dan baterai di atas, halaman di tengah, dan titik halaman di bawah. Geser roda mouse atau tekan panah kiri dan kanan untuk berpindah halaman. Setiap halaman punya warna khasnya sendiri.
+
+Di poni juga hidup sepasang mata kecil. Mata ini berkedip, melirik ke arah kursor, tersenyum saat ada kabar baik, mengedip, dan berbinar saat Anda berfoto di Cermin. Saat musik diputar ia ikut bergoyang, saat Pomodoro atau timer berjalan ia terlihat fokus, dan lewat jam 11 malam ia mulai mengantuk.
+
+![Mata di poni: biasa, senang, mengedip, berbinar](docs/mata.png)
 
 ![Poni saat lagu diputar](docs/poni-lirik.png)
 
@@ -16,8 +20,8 @@ Buka halaman [Releases](https://github.com/Rianfirnanda/poniku/releases/latest),
 
 | Berkas | Untuk |
 | --- | --- |
-| `Poniku_1.1.0_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
-| `Poniku_1.1.0_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
+| `Poniku_1.2.0_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
+| `Poniku_1.2.0_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
 
 Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah ada di Windows 11. Di Windows 10, pemasang akan mengunduhnya sendiri bila belum ada.
 
@@ -41,6 +45,14 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 
 ![Hari ini](docs/hari-ini.png)
 
+**Timer dan stopwatch.** Pilih 1 sampai 60 menit atau atur sendiri, lalu poni kecil menampilkan hitung mundurnya. Stopwatch lengkap dengan pencatat putaran.
+
+![Timer](docs/timer.png)
+
+**Catatan.** Hingga delapan catatan tempel berwarna yang tersimpan otomatis. Bisa disalin dengan sekali klik.
+
+![Catatan](docs/catatan.png)
+
 **Kalender.** Menampilkan acara Google Calendar, Outlook, atau iCloud lewat alamat iCal rahasia.
 
 ![Kalender](docs/kalender.png)
@@ -49,12 +61,18 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 
 ![Sholat](docs/sholat.png)
 
+**Sistem.** Pemakaian CPU, memori, dan ruang disk C:, kecepatan unduh dan unggah dengan grafik, serta berapa lama laptop sudah menyala.
+
+![Sistem](docs/sistem.png)
+
+**Cermin.** Kamera laptop tampil di dalam poni untuk berkaca sebelum rapat. Ada lampu cermin (bingkai putih terang yang menerangi wajah), tombol balik gambar, dan foto dengan hitung mundur 3 detik yang disimpan ke folder Gambar\Poniku. Kamera langsung mati begitu poni ditutup atau Anda pindah halaman.
+
 **Alat.**
 - Riwayat clipboard: 25 teks terakhir, hanya disimpan di memori. Isi dari pengelola kata sandi dilewati.
 - Shelf: seret berkas ke poni untuk disimpan sementara. Klik untuk membuka, atau tampilkan di foldernya.
 - Teks dari layar (OCR): pilih area di layar, teksnya langsung tersalin. Dibaca oleh Windows, tanpa internet.
 
-**Lainnya.** Tiga tema (macOS, Hitam, dan Warna sampul yang mengikuti warna album), delapan warna aksen, sembunyi otomatis saat aplikasi layar penuh, ikon di system tray, dan berjalan otomatis saat Windows menyala.
+**Lainnya.** Tiga tema (macOS, Hitam, dan Warna sampul yang mengikuti warna album), delapan warna aksen, mata yang bisa dimatikan, halaman yang bisa disembunyikan, sembunyi otomatis saat aplikasi layar penuh, ikon di system tray, dan berjalan otomatis saat Windows menyala.
 
 ![Pengaturan](docs/pengaturan.png)
 
@@ -90,6 +108,8 @@ Poniku tidak memakai akun, tidak mengirim data pemakaian, dan tidak memasang pel
 | [ExchangeRate-API](https://www.exchangerate-api.com), [Frankfurter](https://frankfurter.dev) | Kurs mata uang |
 | [Google Gemini](https://ai.google.dev) | Tanya AI dan terjemahan, dengan kunci Anda |
 | Alamat iCal Anda | Kalender |
+
+Gambar dari Cermin tidak pernah dikirim ke mana pun. Kamera hanya menyala selama halaman Cermin terbuka, dan foto hanya tersimpan bila Anda menekan tombol foto.
 
 ## Membangun dari kode sumber
 

@@ -187,8 +187,9 @@
     background: var(--fill-3);
   }
   .sub-tabs button.on {
-    color: var(--text);
-    background: var(--fill);
+    color: #fff;
+    background: linear-gradient(135deg, #7d7aff, #5e5ce6);
+    box-shadow: 0 4px 12px -4px rgba(125, 122, 255, 0.7);
   }
   .list-head {
     display: flex;

@@ -1,7 +1,7 @@
 {
   "name": "poniku",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Poni kecil yang hidup di bagian atas layar Windows",
   "type": "module",
   "scripts": {

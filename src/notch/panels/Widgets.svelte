@@ -182,7 +182,9 @@
   }
 
   .week {
-    background: rgba(255, 255, 255, 0.07);
+    background:
+      radial-gradient(100% 80% at 100% 0%, rgba(255, 55, 95, 0.2), transparent 60%),
+      rgba(255, 255, 255, 0.07);
     box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
   }
   .whead {

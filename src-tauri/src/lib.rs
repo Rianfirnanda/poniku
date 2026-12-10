@@ -6,6 +6,7 @@ mod net;
 mod ocr;
 mod secret;
 mod storage;
+mod sysinfo;
 mod win;
 
 use std::sync::atomic::Ordering;
@@ -133,6 +134,47 @@ fn battery() -> Battery {
     }
 }
 
+#[derive(Serialize)]
+struct CursorPos {
+    x: f64,
+    y: f64,
+}
+
+/// Posisi kursor relatif terhadap jendela poni (satuan logis), untuk mata yang melirik.
+#[tauri::command]
+fn cursor_pos(app: AppHandle) -> Option<CursorPos> {
+    let window = app.get_webview_window("main")?;
+    let h = win::hwnd(window.hwnd().ok()?.0 as isize);
+    let (cx, cy) = win::cursor()?;
+    let r = win::window_rect(h)?;
+    let s = win::scale_for(h);
+    Some(CursorPos { x: (cx - r.left) as f64 / s, y: (cy - r.top) as f64 / s })
+}
+
+/// Simpan foto dari Cermin ke folder Gambar\Poniku, lalu kembalikan lokasinya.
+#[tauri::command]
+fn save_photo(app: AppHandle, png_base64: String) -> Result<String, String> {
+    use base64::Engine;
+    use windows::Win32::System::SystemInformation::GetLocalTime;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(png_base64.trim())
+        .map_err(|_| "Foto rusak".to_string())?;
+    let dir = app
+        .path()
+        .picture_dir()
+        .map_err(|_| "Folder Gambar tidak ditemukan".to_string())?
+        .join("Poniku");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let t = unsafe { GetLocalTime() };
+    let name = format!(
+        "Cermin {:04}-{:02}-{:02} {:02}.{:02}.{:02}.png",
+        t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond
+    );
+    let path = dir.join(name);
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 /// Peragaan animasi otomatis, hanya untuk versi pengembangan (PONIKU_DEMO=1).
 #[tauri::command]
 fn demo_mode() -> bool {
@@ -157,7 +199,9 @@ fn set_autostart(app: AppHandle, on: bool) -> Result<(), String> {
 
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
+    // Selain alamat web, hanya halaman privasi kamera Windows yang boleh dibuka.
+    let settings_page = url == "ms-settings:privacy-webcam";
+    if !(url.starts_with("https://") || url.starts_with("http://") || settings_page) {
         return Err("alamat tidak valid".into());
     }
     open_with_shell(&url)
@@ -297,6 +341,15 @@ pub fn run() {
                 })
                 .build(),
         )
+        // Cermin memakai kamera; izinkan hanya untuk jendela poni, tanpa kotak dialog.
+        .on_permission_request(|webview, kind| {
+            use tauri::webview::{PermissionKind, PermissionResponse};
+            if webview.label() == "main" && matches!(kind, PermissionKind::Camera) {
+                PermissionResponse::Allow
+            } else {
+                PermissionResponse::Default
+            }
+        })
         .manage(hover::HoverState::default())
         .manage(clip::ClipState::default())
         .manage(media::MediaCtl::default())
@@ -328,6 +381,9 @@ pub fn run() {
             release_focus,
             demo_mode,
             battery,
+            cursor_pos,
+            save_photo,
+            sysinfo::sys_stats,
             get_autostart,
             set_autostart,
             open_url,

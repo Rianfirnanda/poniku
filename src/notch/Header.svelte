@@ -1,12 +1,16 @@
 <script lang="ts">
+  import { fly } from "svelte/transition";
+  import { backOut } from "svelte/easing";
   import Pin from "@lucide/svelte/icons/pin";
   import Settings2 from "@lucide/svelte/icons/settings-2";
   import Zap from "@lucide/svelte/icons/zap";
   import { openSettings } from "../lib/api";
   import { store } from "./state.svelte";
   import Bars from "./ui/Bars.svelte";
+  import Eyes from "./Eyes.svelte";
+  import type { Component } from "svelte";
 
-  let { title = "" }: { title?: string } = $props();
+  let { title = "", hue = "#fff", icon }: { title?: string; hue?: string; icon?: Component } = $props();
 
   const now = $derived(new Date(store.now));
   const date = $derived(
@@ -21,13 +25,23 @@
   const ringColor = $derived(
     store.battery?.charging ? "var(--green)" : bat !== null && bat <= 20 ? "var(--red)" : "var(--green)",
   );
+  const ink = $derived(hue === "#ffd60a" ? "#2b2300" : "#fff");
   const playing = $derived(!!store.media?.present && store.media.playing);
 </script>
 
 <div class="hdr">
-  <div class="left">
+  <div class="left" style:--hue={hue}>
+    <Eyes size={10} />
     {#if title}
-      <span class="title">{title}</span>
+      {#key title}
+        <span class="title" in:fly={{ y: 6, duration: 360, easing: backOut }}>
+          {#if icon}
+            {@const Icon = icon}
+            <span class="chip" style:color={ink}><Icon size={11} strokeWidth={2.4} /></span>
+          {/if}
+          {title}
+        </span>
+      {/key}
     {:else if playing}
       <Bars active count={5} height={13} />
     {/if}
@@ -80,14 +94,30 @@
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     height: 34px;
-    padding: 0 12px 0 20px;
+    padding: 0 12px 0 13px;
   }
   .left {
     display: flex;
     align-items: center;
     min-width: 0;
   }
+  .left {
+    gap: 6px;
+  }
+  .chip {
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 6px;
+    background: var(--hue);
+    color: #fff;
+    box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--hue) 80%, transparent);
+  }
   .title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     font-size: 14.5px;
     font-weight: 650;
     letter-spacing: -0.015em;

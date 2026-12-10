@@ -2,6 +2,7 @@
   import { fade, scale } from "svelte/transition";
   import { backOut } from "svelte/easing";
   import Bars from "./ui/Bars.svelte";
+  import Eyes from "./Eyes.svelte";
   import MusicIcon from "@lucide/svelte/icons/music";
   import { store } from "./state.svelte";
   import { activeLine } from "../lib/lyrics";
@@ -12,6 +13,7 @@
   const m = $derived(store.media);
   const playing = $derived(!!m?.present && m.playing);
   const pomoOn = $derived(store.pomo.running);
+  const timerOn = $derived(!pomoOn && store.timer.running);
 
   const line = $derived.by(() => {
     if (!playing || !store.settings.lyricsInNotch || store.lyricsStatus !== "ok" || !store.lyrics) return "";
@@ -36,8 +38,14 @@
   });
 
   $effect(() => {
-    const side = 24 + (pomoOn ? 66 : 24);
-    width = line ? Math.min(540, Math.max(250, side * 2 + Math.min(textW, 380) + 24)) : pomoOn ? 230 : playing ? 196 : 170;
+    const side = 24 + (pomoOn || timerOn ? 66 : 24);
+    width = line
+      ? Math.min(540, Math.max(250, side * 2 + Math.min(textW, 380) + 24))
+      : pomoOn || timerOn
+        ? 230
+        : playing
+          ? 196
+          : 184;
   });
 
   const pomoProgress = $derived.by(() => {
@@ -56,6 +64,8 @@
           <MusicIcon size={11} strokeWidth={2.4} />
         {/if}
       </div>
+    {:else if store.settings.eyes}
+      <span class="eyes-wrap" in:scale={{ start: 0.5, duration: 420, easing: backOut }}><Eyes size={13} poke={false} /></span>
     {:else}
       <span class="day" in:fade={{ duration: 200 }}>{day}</span>
     {/if}
@@ -89,6 +99,8 @@
         </svg>
         {mmss(store.pomoLeft)}
       </span>
+    {:else if timerOn}
+      <span class="pomo timer tnum" in:fade={{ duration: 200 }}>{mmss(store.timerLeft)}</span>
     {:else if playing}
       <span class="eq" in:scale={{ start: 0.4, duration: 420, easing: backOut }}><Bars active={playing} count={4} height={14} /></span>
     {:else}
@@ -182,6 +194,14 @@
     font-size: 12.5px;
     font-weight: 600;
     color: var(--accent);
+  }
+  .timer {
+    color: #ff7a70;
+  }
+  .eyes-wrap {
+    display: flex;
+    align-items: center;
+    margin-left: -5px;
   }
   .eq {
     display: flex;

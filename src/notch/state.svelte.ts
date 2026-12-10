@@ -5,7 +5,25 @@ import { extractPalette } from "../lib/color";
 import { todayKey } from "../lib/format";
 import { chime } from "../lib/sound";
 
-export type Panel = "music" | "widgets" | "today" | "calendar" | "prayer" | "tools" | "ask";
+export type Panel =
+  | "music"
+  | "widgets"
+  | "today"
+  | "timer"
+  | "notes"
+  | "calendar"
+  | "prayer"
+  | "system"
+  | "mirror"
+  | "tools"
+  | "ask";
+
+export interface Note {
+  id: string;
+  text: string;
+  color: string;
+  updated: number;
+}
 
 export interface MediaInfo {
   present: boolean;
@@ -77,6 +95,18 @@ class Store {
   ocrText = $state("");
   ocrBusy = $state(false);
 
+  notes = $state<Note[]>([]);
+  /** Hitung mundur bebas di halaman Timer. */
+  timer = $state({ running: false, endsAt: 0, remaining: 5 * 60_000, total: 5 * 60_000 });
+  stopwatch = $state<{ running: boolean; startedAt: number; acc: number; laps: number[] }>({
+    running: false,
+    startedAt: 0,
+    acc: 0,
+    laps: [],
+  });
+  /** Reaksi singkat mata (kaget, senang, dan lainnya). */
+  react = $state<{ kind: "surprised" | "happy" | "wink" | "love"; at: number } | null>(null);
+
   pomo = $state<{ mode: "focus" | "break"; running: boolean; endsAt: number; remaining: number }>({
     mode: "focus",
     running: false,
@@ -100,6 +130,15 @@ class Store {
     return this.lyrics.synced.length > 0 || this.lyrics.plain.length > 0;
   }
 
+  get timerLeft() {
+    return this.timer.running ? Math.max(0, this.timer.endsAt - this.now) : this.timer.remaining;
+  }
+
+  get stopwatchMs() {
+    const w = this.stopwatch;
+    return w.acc + (w.running ? Math.max(0, this.now - w.startedAt) : 0);
+  }
+
   get pomoLeft() {
     return this.pomo.running ? Math.max(0, this.pomo.endsAt - this.now) : this.pomo.remaining;
   }
@@ -110,8 +149,18 @@ export const store = new Store();
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let toastSeq = 0;
 
+let reactTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Mata menunjukkan ekspresi sebentar. */
+export function react(kind: "surprised" | "happy" | "wink" | "love", ms = 1600) {
+  clearTimeout(reactTimer);
+  store.react = { kind, at: Date.now() };
+  reactTimer = setTimeout(() => (store.react = null), ms);
+}
+
 export function showToast(t: Omit<ToastData, "id">, ms = 4200) {
   clearTimeout(toastTimer);
+  react(t.tone === "red" || t.tone === "orange" ? "surprised" : "happy");
   store.toast = { ...t, id: ++toastSeq };
   toastTimer = setTimeout(() => (store.toast = null), ms);
 }
@@ -122,6 +171,7 @@ export function showPeek(m: MediaInfo, ms = 3600) {
   const t = cleanTrack(m.title, m.artist);
   clearTimeout(peekTimer);
   store.peek = { key: m.key, title: t.title || m.title, artist: t.artist, app: m.app };
+  react("happy", 1400);
   peekTimer = setTimeout(() => (store.peek = null), ms);
 }
 
@@ -144,6 +194,11 @@ export function saveWater() {
 }
 export function saveShelf() {
   persist("shelf", store.shelf);
+}
+let notesTimer: ReturnType<typeof setTimeout> | undefined;
+export function saveNotes() {
+  clearTimeout(notesTimer);
+  notesTimer = setTimeout(() => persist("notes", store.notes), 400);
 }
 
 export function addWater(delta: number) {
@@ -188,6 +243,56 @@ function pomoTick() {
       : { icon: "timer", title: "Istirahat selesai", body: "Siap mulai sesi fokus berikutnya.", tone: "accent" },
     7000,
   );
+}
+
+/* ---------- Timer & stopwatch ---------- */
+
+export function timerSet(ms: number) {
+  const v = Math.max(1000, Math.min(24 * 3_600_000, ms));
+  store.timer = { running: false, endsAt: 0, remaining: v, total: v };
+}
+
+export function timerToggle() {
+  const t = store.timer;
+  if (t.running) {
+    t.remaining = Math.max(0, t.endsAt - Date.now());
+    t.running = false;
+  } else {
+    if (t.remaining <= 0) t.remaining = t.total;
+    t.endsAt = Date.now() + t.remaining;
+    t.running = true;
+  }
+}
+
+export function timerReset() {
+  store.timer = { running: false, endsAt: 0, remaining: store.timer.total, total: store.timer.total };
+}
+
+function timerTick() {
+  const t = store.timer;
+  if (!t.running || Date.now() < t.endsAt) return;
+  store.timer = { running: false, endsAt: 0, remaining: 0, total: t.total };
+  if (store.settings.chime) chime("done");
+  showToast({ icon: "bell", title: "Waktu habis", body: "Timer sudah selesai.", tone: "orange" }, 8000);
+}
+
+export function stopwatchToggle() {
+  const w = store.stopwatch;
+  if (w.running) {
+    w.acc += Date.now() - w.startedAt;
+    w.running = false;
+  } else {
+    w.startedAt = Date.now();
+    w.running = true;
+  }
+}
+
+export function stopwatchLap() {
+  if (store.stopwatch.running) store.stopwatch.laps = [store.stopwatchMs, ...store.stopwatch.laps].slice(0, 50);
+}
+
+export function stopwatchReset() {
+  store.stopwatch = { running: false, startedAt: 0, acc: 0, laps: [] };
 }
 
 /* ---------- Musik & lirik ---------- */
@@ -256,6 +361,8 @@ export async function initStore() {
   }
   const water = await loadJson<{ day: string; count: number }>("water");
   if (water && water.day === todayKey()) store.water = water;
+  const notes = await loadJson<Note[]>("notes");
+  if (Array.isArray(notes)) store.notes = notes.filter((n) => n && typeof n.text === "string");
   const shelf = await loadJson<ShelfItem[]>("shelf");
   if (Array.isArray(shelf)) {
     const exists = await invoke<boolean[]>("path_exists", { paths: shelf.map((s) => s.path) }).catch(() => shelf.map(() => true));
@@ -294,5 +401,6 @@ export async function initStore() {
   setInterval(() => {
     store.now = Date.now();
     pomoTick();
+    timerTick();
   }, 250);
 }

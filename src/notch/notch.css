@@ -1,3 +1,9 @@
+@property --page {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0a84ff;
+}
+
 /* Warna khusus poni. Nilai diatur ulang per gaya lewat atribut data-theme. */
 html,
 body.notch-body {

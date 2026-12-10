@@ -143,7 +143,12 @@
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    padding: 14px 4px 10px;
+    margin-top: 8px;
+    padding: 12px 14px 10px;
+    border-radius: 16px 16px 0 0;
+    background:
+      radial-gradient(90% 120% at 100% 0%, rgba(48, 209, 88, 0.3), transparent 60%),
+      linear-gradient(160deg, rgba(48, 209, 88, 0.18), rgba(64, 200, 224, 0.06));
   }
   .next-name {
     font-size: 26px;
@@ -164,20 +169,19 @@
   .countdown {
     font-size: 12px;
     font-weight: 600;
-    color: var(--accent);
+    color: #30d158;
     margin-top: 2px;
   }
   .track {
-    height: 3px;
-    border-radius: 3px;
-    background: var(--fill);
-    margin: 0 4px;
+    height: 4px;
+    border-radius: 0 0 4px 4px;
+    background: rgba(48, 209, 88, 0.15);
     overflow: hidden;
   }
   .fill {
     height: 100%;
     border-radius: inherit;
-    background: var(--accent);
+    background: linear-gradient(90deg, #30d158, #40c8e0);
     transition: width 1s linear;
   }
 
@@ -185,7 +189,7 @@
     display: grid;
     grid-template-columns: repeat(7, 1fr);
     gap: 4px;
-    margin-top: 14px;
+    margin-top: 10px;
   }
   .slot {
     display: flex;
@@ -214,13 +218,13 @@
     color: var(--text-2);
   }
   .slot.current {
-    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    background: color-mix(in srgb, #30d158 20%, transparent);
   }
   .slot.current .sname {
     color: var(--text);
   }
   .slot.next {
-    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    border-color: color-mix(in srgb, #30d158 55%, transparent);
   }
 
   .hours {

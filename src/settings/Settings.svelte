@@ -37,6 +37,7 @@
   import Toggle from "./Toggle.svelte";
   import Row from "./Row.svelte";
   import Stepper from "./Stepper.svelte";
+  import { PAGES } from "../notch/pages";
 
   type Section = "general" | "look" | "ai" | "prayer" | "calendar" | "focus" | "keys" | "about";
   const sections: { id: Section; label: string; icon: typeof Info; color: string }[] = [
@@ -60,6 +61,11 @@
   const accentColor = $derived(ACCENTS[s.accent].color);
 
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  function togglePage(id: string, on: boolean) {
+    s.hiddenPages = on ? s.hiddenPages.filter((x) => x !== id) : [...s.hiddenPages, id];
+    save();
+  }
+
   function save() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => saveSettings($state.snapshot(s) as Settings).catch(() => {}), 250);
@@ -339,6 +345,17 @@
               <Row label="Kurangi gerakan" sub="Matikan animasi pegas dan transisi.">
                 <Toggle label="Kurangi gerakan" bind:checked={s.reduceMotion} onchange={save} />
               </Row>
+              <Row label="Mata di poni" sub="Berkedip, melirik ke kursor, dan berekspresi mengikuti suasana.">
+                <Toggle label="Mata di poni" bind:checked={s.eyes} onchange={save} />
+              </Row>
+            </div>
+            <h2>Halaman di poni</h2>
+            <div class="group">
+              {#each PAGES.filter((p) => p.id !== "music" && p.id !== "ask") as p (p.id)}
+                <Row label={p.title}>
+                  <Toggle label={p.title} checked={!s.hiddenPages.includes(p.id)} onchange={(on: boolean) => togglePage(p.id, on)} />
+                </Row>
+              {/each}
             </div>
           {:else if section === "ai"}
             <h1>Tanya AI</h1>
@@ -538,7 +555,7 @@
                 </Row>
               {/each}
               <Row label="Tutup poni"><span class="keys"><kbd>Esc</kbd></span></Row>
-              <Row label="Pindah tab di poni"><span class="keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd></span></Row>
+              <Row label="Pindah halaman di poni"><span class="keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd></span></Row>
             </div>
           {:else}
             <h1>Tentang</h1>
@@ -643,6 +660,12 @@
     font-weight: 700;
     letter-spacing: -0.025em;
     margin-bottom: 16px;
+  }
+  h2 {
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--text-2);
+    margin: 4px 0 8px 4px;
   }
   .lead {
     color: var(--text-2);

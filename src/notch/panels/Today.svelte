@@ -148,10 +148,13 @@
   }
   .big {
     font-size: 26px;
-    font-weight: 700;
+    font-weight: 750;
     letter-spacing: -0.03em;
     line-height: 1;
-    color: #fff;
+    background: linear-gradient(135deg, #ffd60a, #ff9f0a);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
   .of {
     font-size: 15px;
@@ -266,6 +269,8 @@
     padding: 10px 12px;
   }
   .pomo {
+    background: linear-gradient(150deg, rgba(255, 159, 10, 0.24), rgba(255, 94, 58, 0.07));
+    box-shadow: inset 0 0 0 0.5px rgba(255, 159, 10, 0.3);
     display: flex;
     align-items: center;
     gap: 12px;
@@ -302,7 +307,7 @@
   .ring {
     position: relative;
     flex: none;
-    --c: var(--accent);
+    --c: #ff9f0a;
   }
   .ring[data-mode="break"] {
     --c: var(--green);
@@ -359,6 +364,10 @@
     color: var(--accent-ink);
   }
 
+  .water {
+    background: linear-gradient(150deg, rgba(100, 210, 255, 0.2), rgba(10, 132, 255, 0.06));
+    box-shadow: inset 0 0 0 0.5px rgba(100, 210, 255, 0.28);
+  }
   .wtop {
     display: flex;
     justify-content: space-between;

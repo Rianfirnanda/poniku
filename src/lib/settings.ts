@@ -32,6 +32,10 @@ export interface Settings {
   waterGoal: number;
   focusMin: number;
   breakMin: number;
+  /** Mata kecil yang hidup di poni. */
+  eyes: boolean;
+  /** Halaman yang disembunyikan dari poni. */
+  hiddenPages: string[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -55,6 +59,8 @@ export const DEFAULT_SETTINGS: Settings = {
   waterGoal: 8,
   focusMin: 25,
   breakMin: 5,
+  eyes: true,
+  hiddenPages: [],
 };
 
 export const ACCENTS: Record<Accent, { label: string; color: string }> = {
@@ -114,6 +120,9 @@ export function normalize(raw: unknown): Settings {
   s.breakMin = clampNum(s.breakMin, 1, 60, 5);
   if (typeof s.aiModel !== "string" || !s.aiModel.trim()) s.aiModel = DEFAULT_SETTINGS.aiModel;
   if (typeof s.icalUrl !== "string") s.icalUrl = "";
+  if (typeof s.eyes !== "boolean") s.eyes = true;
+  if (!Array.isArray(s.hiddenPages)) s.hiddenPages = [];
+  s.hiddenPages = s.hiddenPages.filter((p) => typeof p === "string" && p !== "music");
   return s;
 }
 

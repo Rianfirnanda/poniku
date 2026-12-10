@@ -9,12 +9,12 @@
   import { invoke, listen } from "../lib/api";
   import { ACCENTS } from "../lib/settings";
   import { fileName } from "../lib/format";
-  import { store, initStore, showToast, saveShelf, dismissToast, showPeek } from "./state.svelte";
+  import { store, initStore, showToast, saveShelf, dismissToast, showPeek, react, timerToggle, timerReset } from "./state.svelte";
   import { checkPrayerReminder } from "./prayerState.svelte";
   import { askState } from "./panels/askState.svelte";
   import { startOcr } from "./actions";
   import { Phys } from "./spring.svelte";
-  import { PAGES, MUSIC_LYRICS_W, pageIndex, neighbor } from "./pages";
+  import { MUSIC_LYRICS_W, pageIndex, pageDef, neighbor, visiblePages } from "./pages";
   import Collapsed from "./Collapsed.svelte";
   import Peek from "./Peek.svelte";
   import Toast from "./Toast.svelte";
@@ -27,6 +27,10 @@
   import Calendar from "./panels/Calendar.svelte";
   import Prayer from "./panels/Prayer.svelte";
   import Tools from "./panels/Tools.svelte";
+  import TimerPage from "./panels/Timer.svelte";
+  import Notes from "./panels/Notes.svelte";
+  import System from "./panels/System.svelte";
+  import Mirror from "./panels/Mirror.svelte";
 
   const WIN_W = 760;
   const WIN_H = 620;
@@ -48,9 +52,15 @@
 
   const pageW = $derived.by(() => {
     if (store.panel === "music" && store.lyricsSide && store.hasLyrics) return MUSIC_LYRICS_W;
-    return PAGES[pageIndex(store.panel)]?.w ?? 420;
+    return pageDef(store.panel).w;
   });
-  const pageTitle = $derived(PAGES[pageIndex(store.panel)]?.title ?? "");
+  const page = $derived(pageDef(store.panel));
+
+  // Halaman yang disembunyikan di Pengaturan tidak boleh tetap terbuka.
+  $effect(() => {
+    const list = visiblePages(store.settings.hiddenPages);
+    if (!list.some((p) => p.id === store.panel)) store.panel = "music";
+  });
 
   const size = $derived.by(() => {
     if (mode === "open") return { w: pageW, h: Math.min(WIN_H - GAP - 30, Math.max(askMode ? 52 : 120, Math.ceil(contentH))) };
@@ -195,7 +205,7 @@
   }
 
   function go(d: 1 | -1) {
-    store.panel = neighbor(store.panel, d);
+    store.panel = neighbor(store.panel, d, store.settings.hiddenPages);
   }
 
   const isField = (t: EventTarget | null) =>
@@ -241,8 +251,11 @@
   }
 
   /** Peragaan otomatis untuk memeriksa animasi (hanya versi pengembangan). */
+  let demoAlive = true;
   async function runDemo() {
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    // Berhenti bila komponen dimuat ulang, supaya tidak ada dua peragaan berjalan bersamaan.
+    const wait = (ms: number) =>
+      new Promise((r, reject) => setTimeout(() => (demoAlive ? r(null) : reject(new Error("demo selesai"))), ms));
     // Lagu contoh agar tampilan musik dan lirik bisa diperiksa tanpa pemutar.
     const art =
       "data:image/svg+xml," +
@@ -260,21 +273,38 @@
     store.lyricsStatus = "ok";
     await wait(1500);
     for (;;) {
-      if (store.media) store.media = { ...store.media, positionMs: 0, updatedMs: Date.now() };
+      if (store.media) store.media = { ...store.media, playing: true, positionMs: 0, updatedMs: Date.now() };
       store.hovered = true;
-      for (const p of ["music", "widgets", "today", "calendar", "prayer", "tools", "ask"] as const) {
+      // Cermin dilewati agar kamera tidak menyala saat peragaan.
+      for (const p of ["music", "widgets", "today", "timer", "notes", "calendar", "prayer", "system", "tools", "ask"] as const) {
         store.panel = p;
-        await wait(1500);
+        if (p === "timer" && !store.timer.running) timerToggle();
+        await wait(1600);
+        invoke("log_js", { message: `ukuran ${p} ${W.x.toFixed(2)} ${H.x.toFixed(2)}` }).catch(() => {});
       }
+      timerReset();
       store.panel = "music";
       store.lyricsSide = false;
       await wait(1800);
       store.lyricsSide = true;
       await wait(1800);
+      invoke("log_js", { message: `ukuran musiklirik ${W.x.toFixed(2)} ${H.x.toFixed(2)}` }).catch(() => {});
       store.hovered = false;
       await wait(1500);
+      // Lagu dijeda: poni kecil menampilkan mata dan ekspresinya.
+      if (store.media) store.media = { ...store.media, playing: false, updatedMs: Date.now() };
+      await wait(2500);
+      invoke("log_js", { message: `ukuran mata ${W.x.toFixed(2)} ${H.x.toFixed(2)}` }).catch(() => {});
+      for (const k of ["happy", "wink", "love", "surprised"] as const) {
+        react(k, 1300);
+        await wait(1500);
+      }
+      await wait(1500);
+      if (store.media) store.media = { ...store.media, playing: true, updatedMs: Date.now() };
       showPeek({ key: "demo", title: "Langit Sore", artist: "Contoh Poniku", app: "Spotify", present: true, playing: true, positionMs: 0, durationMs: 0, updatedMs: Date.now() } as never);
-      await wait(4500);
+      await wait(2500);
+      invoke("log_js", { message: `ukuran peek ${W.x.toFixed(2)} ${H.x.toFixed(2)}` }).catch(() => {});
+      await wait(2000);
       showToast({ icon: "check", title: "Ditambahkan ke Shelf", body: "laporan.pdf", tone: "green" }, 2600);
       await wait(4000);
     }
@@ -343,9 +373,12 @@
       ready = true;
       await tick();
       requestAnimationFrame(() => invoke("notch_ready").catch(() => {}));
-      if (demo) runDemo();
+      if (demo) runDemo().catch(() => {});
     })();
-    return () => offs.forEach((f) => f());
+    return () => {
+      demoAlive = false;
+      offs.forEach((f) => f());
+    };
   });
 </script>
 
@@ -393,6 +426,8 @@
     <!-- Cahaya biru-ungu saat Tanya sedang berpikir. -->
     <div class="think" style:opacity={THINK.x}></div>
     <div class="glow" aria-hidden="true"></div>
+    <!-- Warna khas tiap halaman berpendar lembut dari sudut. -->
+    <div class="pageglow" class:on={mode === "open" && !askMode && store.panel !== "music"} style:--page={page.hue}></div>
 
     <div class="layer mini" class:show={mode === "idle"}>
       <Collapsed bind:width={collapsedW} touched={touched} />
@@ -409,7 +444,7 @@
     <div class="layer full" class:show={mode === "open"} inert={mode !== "open"}>
       <div class="inner" style:width="{pageW}px" bind:clientHeight={contentH}>
         {#if !askMode}
-          <div class="hdr-wrap"><Header title={pageTitle} /></div>
+          <div class="hdr-wrap"><Header title={page.title} hue={page.hue} icon={page.icon} /></div>
         {/if}
 
         <section class="pages">
@@ -427,6 +462,14 @@
                 <Calendar />
               {:else if store.panel === "prayer"}
                 <Prayer />
+              {:else if store.panel === "timer"}
+                <TimerPage />
+              {:else if store.panel === "notes"}
+                <Notes />
+              {:else if store.panel === "system"}
+                <System />
+              {:else if store.panel === "mirror"}
+                <Mirror />
               {:else}
                 <Tools />
               {/if}
@@ -530,6 +573,21 @@
     }
   }
 
+  .pageglow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition:
+      opacity 0.5s ease,
+      --page 0.6s ease;
+    background:
+      radial-gradient(70% 55% at 0% 0%, color-mix(in srgb, var(--page) 26%, transparent), transparent 70%),
+      radial-gradient(60% 70% at 100% 115%, color-mix(in srgb, var(--page) 22%, transparent), transparent 70%);
+  }
+  .pageglow.on {
+    opacity: 1;
+  }
   .glow {
     position: absolute;
     inset: 0;

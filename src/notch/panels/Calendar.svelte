@@ -216,8 +216,9 @@
     color: var(--text);
   }
   .day.today .num {
-    background: var(--accent);
-    color: var(--accent-ink);
+    background: linear-gradient(135deg, #ff6482, #ff375f);
+    box-shadow: 0 3px 10px -3px rgba(255, 55, 95, 0.8);
+    color: #fff;
     font-weight: 650;
   }
   .dot {
@@ -226,7 +227,7 @@
     width: 4px;
     height: 4px;
     border-radius: 50%;
-    background: var(--accent);
+    background: #ff6482;
   }
   .day.today .dot {
     background: var(--text);
@@ -273,7 +274,7 @@
     flex: none;
     width: 3px;
     border-radius: 3px;
-    background: var(--accent);
+    background: #ff375f;
   }
   .einfo {
     min-width: 0;
