@@ -1,21 +1,27 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { fly } from "svelte/transition";
-  import { cubicOut } from "svelte/easing";
+  import { quintOut } from "svelte/easing";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { getCurrentWebview } from "@tauri-apps/api/webview";
-  import Pin from "@lucide/svelte/icons/pin";
-  import Settings2 from "@lucide/svelte/icons/settings-2";
-  import { invoke, listen, openSettings } from "../lib/api";
+  import ChevronLeft from "@lucide/svelte/icons/chevron-left";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import { invoke, listen } from "../lib/api";
   import { ACCENTS } from "../lib/settings";
   import { fileName } from "../lib/format";
-  import { store, initStore, showToast, saveShelf, dismissToast } from "./state.svelte";
+  import { store, initStore, showToast, saveShelf, dismissToast, showPeek } from "./state.svelte";
   import { checkPrayerReminder } from "./prayerState.svelte";
+  import { askState } from "./panels/askState.svelte";
   import { startOcr } from "./actions";
+  import { Phys } from "./spring.svelte";
+  import { PAGES, MUSIC_LYRICS_W, pageIndex, neighbor } from "./pages";
   import Collapsed from "./Collapsed.svelte";
+  import Peek from "./Peek.svelte";
   import Toast from "./Toast.svelte";
-  import Tabs from "./Tabs.svelte";
+  import Header from "./Header.svelte";
+  import Dots from "./Dots.svelte";
   import Music from "./panels/Music.svelte";
+  import Widgets from "./panels/Widgets.svelte";
   import Ask from "./panels/Ask.svelte";
   import Today from "./panels/Today.svelte";
   import Calendar from "./panels/Calendar.svelte";
@@ -23,27 +29,140 @@
   import Tools from "./panels/Tools.svelte";
 
   const WIN_W = 760;
-  const OPEN_W = 620;
+  const WIN_H = 620;
+  const CX = WIN_W / 2;
+  const IDLE_H = 30;
+  const GAP = 10;
+  const PEEK = { w: 380, h: 66 };
+  const TOAST = { w: 380, h: 64 };
 
-  let contentH = $state(260);
-  let collapsedW = $state(220);
+  let contentH = $state(180);
+  let collapsedW = $state(170);
   let ready = $state(false);
+  // Setelah ditutup dengan Esc, jangan buka lagi sampai kursor keluar dari poni.
+  let suppressHover = $state(false);
 
-  const mode = $derived(store.open ? "open" : store.toast ? "toast" : "idle");
-  const size = $derived.by(() => {
-    if (mode === "open") return { w: OPEN_W, h: Math.min(580, Math.max(140, Math.ceil(contentH))) };
-    if (mode === "toast") return { w: 380, h: 64 };
-    return { w: Math.round(collapsedW), h: 34 };
+  const mode = $derived(store.open ? "open" : store.toast ? "toast" : store.peek ? "peek" : "idle");
+  const askMode = $derived(mode === "open" && store.panel === "ask");
+  const touched = $derived(mode === "idle" && store.hovered && !suppressHover);
+
+  const pageW = $derived.by(() => {
+    if (store.panel === "music" && store.lyricsSide && store.hasLyrics) return MUSIC_LYRICS_W;
+    return PAGES[pageIndex(store.panel)]?.w ?? 420;
   });
+  const pageTitle = $derived(PAGES[pageIndex(store.panel)]?.title ?? "");
+
+  const size = $derived.by(() => {
+    if (mode === "open") return { w: pageW, h: Math.min(WIN_H - GAP - 30, Math.max(askMode ? 52 : 120, Math.ceil(contentH))) };
+    if (mode === "toast") return TOAST;
+    if (mode === "peek") return PEEK;
+    const w = Math.round(collapsedW);
+    return touched ? { w: w + 14, h: IDLE_H + 4 } : { w, h: IDLE_H };
+  });
+
+  // Pegas: sedikit memantul, seperti benda kenyal yang ditarik ke bentuk barunya.
+  const W = new Phys(150, 230, 19, 0.05);
+  const H = new Phys(0, 230, 19, 0.05);
+  const DET = new Phys(0, 170, 15.5, 0.002);
+  const THINK = new Phys(0, 90, 19, 0.002);
+  const AMB = new Phys(0, 60, 15, 0.002);
+
+  $effect(() => {
+    const t = size;
+    const det = askMode ? 1 : 0;
+    if (!ready) return;
+    if (store.settings.reduceMotion) {
+      W.snap(t.w);
+      H.snap(t.h);
+      DET.snap(det);
+      return;
+    }
+    W.target = t.w;
+    H.target = t.h;
+    DET.target = det;
+  });
+  $effect(() => {
+    THINK.target = askMode && askState.busy ? 1 : 0;
+  });
+  $effect(() => {
+    const show = mode === "open" && store.panel === "music" && !!store.media?.present && !!store.thumb;
+    AMB.target = show ? (store.media?.playing ? 1 : 0.55) : 0;
+  });
+
+  // Geometri: bahu cekung di atas, sudut bawah makin bulat seiring poni membesar,
+  // dan saat Tanya dibuka poni melepaskan diri menjadi kapsul melayang.
+  const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const smooth = (x: number) => {
+    const c = clamp(x);
+    return c * c * (3 - 2 * c);
+  };
+  const geo = $derived.by(() => {
+    const w = Math.max(1, Math.min(WIN_W - 40, W.x));
+    const h = Math.max(0.01, Math.min(WIN_H - GAP - 4, H.x));
+    const t = clamp((h - IDLE_H) / 110);
+    const d = clamp(DET.x, 0, 1.2);
+    const q = smooth(clamp((d - 0.35) / 0.65)) + Math.max(0, d - 1);
+    let r = Math.min(13 + 17 * t, h / 2, w / 2);
+    r += (Math.min(h / 2, 24, w / 2) - r) * clamp(d);
+    const ear = Math.max(0, Math.min(9 + 11 * t, h - r)) * (1 - clamp(d * 2.2));
+    const rt = Math.min(r, h / 2) * clamp(q);
+    const dy = GAP * q;
+    const x0 = CX - w / 2;
+    const x1 = CX + w / 2;
+    let path: string;
+    if (rt > 0.01) {
+      path =
+        `M${x0 + rt} ${dy}H${x1 - rt}A${rt} ${rt} 0 0 1 ${x1} ${dy + rt}` +
+        `V${dy + h - r}A${r} ${r} 0 0 1 ${x1 - r} ${dy + h}H${x0 + r}A${r} ${r} 0 0 1 ${x0} ${dy + h - r}` +
+        `V${dy + rt}A${rt} ${rt} 0 0 1 ${x0 + rt} ${dy}Z`;
+    } else {
+      const e = Math.max(0.01, ear);
+      path =
+        `M${x0 - e} 0H${x1 + e}A${e} ${e} 0 0 0 ${x1} ${e}` +
+        `V${h - r}A${r} ${r} 0 0 1 ${x1 - r} ${h}H${x0 + r}A${r} ${r} 0 0 1 ${x0} ${h - r}` +
+        `V${e}A${e} ${e} 0 0 0 ${x0 - e} 0Z`;
+    }
+    return { w, h, r, rt, dy, x0, path };
+  });
+
+  // Area sentuh mengikuti bentuk tujuan, bukan bentuk yang sedang beranimasi.
+  $effect(() => {
+    const t = size;
+    const dy = askMode ? GAP : 0;
+    const w = mode === "idle" ? Math.max(t.w, collapsedW + 14) : t.w;
+    invoke("set_hit_rect", { rect: { x: (WIN_W - w) / 2, y: 0, w, h: t.h + dy } }).catch(() => {});
+  });
+
   const accent = $derived(store.settings.theme === "artwork" ? "var(--art-1)" : ACCENTS[store.settings.accent].color);
   const accentInk = $derived(
     store.settings.theme !== "artwork" && (store.settings.accent === "yellow" || store.settings.accent === "graphite") ? "#1c1c1e" : "#fff",
   );
 
-  $effect(() => {
-    const { w, h } = size;
-    invoke("set_hit_rect", { rect: { x: (WIN_W - w) / 2, y: 0, w, h } }).catch(() => {});
+  // Arah geser antarhalaman.
+  let prevPanel = store.panel;
+  let dir = $state(1);
+  $effect.pre(() => {
+    const p = store.panel;
+    const a = pageIndex(prevPanel);
+    const b = pageIndex(p);
+    if (a !== b) dir = b > a ? 1 : -1;
+    prevPanel = p;
   });
+
+  function pageIn(_n: Element, { d }: { d: number }) {
+    if (store.settings.reduceMotion) return { duration: 0 };
+    return {
+      duration: 460,
+      delay: 40,
+      easing: quintOut,
+      css: (t: number, u: number) =>
+        `opacity:${Math.min(1, t * 1.5)};transform:translateX(${u * d * 30}px) scale(${0.97 + t * 0.03});filter:blur(${u * 7}px)`,
+    };
+  }
+  function pageOut(_n: Element) {
+    if (store.settings.reduceMotion) return { duration: 0 };
+    return { duration: 140, css: (t: number) => `opacity:${t};filter:blur(${(1 - t) * 4}px)` };
+  }
 
   // Buka saat kursor menyentuh, tutup saat kursor pergi (kecuali sedang dipakai).
   let openTimer: ReturnType<typeof setTimeout> | undefined;
@@ -51,8 +170,6 @@
   const delays = { fast: 30, normal: 120, slow: 360 } as const;
   const keepOpen = $derived(store.pinned || store.dragging || store.keyboard);
 
-  // Setelah ditutup dengan Esc, jangan buka lagi sampai kursor keluar dari poni.
-  let suppressHover = $state(false);
   $effect(() => {
     if (!store.hovered) suppressHover = false;
   });
@@ -65,7 +182,7 @@
     if (want && !isOpen) {
       openTimer = setTimeout(() => (store.open = true), keepOpen ? 0 : delays[store.settings.hoverDelay]);
     } else if (!want && isOpen) {
-      closeTimer = setTimeout(close, 260);
+      closeTimer = setTimeout(close, 300);
     }
   });
 
@@ -77,31 +194,89 @@
     invoke("release_focus").catch(() => {});
   }
 
+  function go(d: 1 | -1) {
+    store.panel = neighbor(store.panel, d);
+  }
+
+  const isField = (t: EventTarget | null) =>
+    t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
+
   function onKey(e: KeyboardEvent) {
     if (e.key === "Escape" && store.open) {
       e.preventDefault();
       store.pinned = false;
       if (store.hovered) suppressHover = true;
       close();
+      return;
+    }
+    if (!store.open || isField(e.target)) return;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      go(e.key === "ArrowRight" ? 1 : -1);
     }
   }
 
+  // Roda mouse di atas poni berpindah halaman, kecuali di dalam daftar yang bisa digulir.
+  let wheelLock = 0;
+  function onWheel(e: WheelEvent) {
+    if (!store.open || askMode) return;
+    const el = e.target instanceof Element ? e.target.closest(".scroll, .lines, textarea") : null;
+    if (el && el.scrollHeight > el.clientHeight + 2) return;
+    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.abs(delta) < 8) return;
+    const now = performance.now();
+    if (now < wheelLock) return;
+    wheelLock = now + 380;
+    go(delta > 0 ? 1 : -1);
+  }
+
   function onFocusIn(e: FocusEvent) {
-    const t = e.target;
-    if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) {
-      store.keyboard = true;
-    }
+    if (isField(e.target)) store.keyboard = true;
   }
   function onFocusOut(e: FocusEvent) {
-    const next = e.relatedTarget;
-    if (!(next instanceof HTMLInputElement || next instanceof HTMLTextAreaElement || next instanceof HTMLSelectElement)) {
-      store.keyboard = false;
-    }
+    if (!isField(e.relatedTarget)) store.keyboard = false;
   }
   function onPointerDown(e: PointerEvent) {
-    const t = e.target;
-    if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) {
-      invoke("focus_notch").catch(() => {});
+    if (isField(e.target)) invoke("focus_notch").catch(() => {});
+  }
+
+  /** Peragaan otomatis untuk memeriksa animasi (hanya versi pengembangan). */
+  async function runDemo() {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    // Lagu contoh agar tampilan musik dan lirik bisa diperiksa tanpa pemutar.
+    const art =
+      "data:image/svg+xml," +
+      encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a59"/><stop offset="1" stop-color="#7b2ff7"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><circle cx="84" cy="38" r="18" fill="#ffd27a"/></svg>',
+      );
+    const lines = ["Angin sore menyapa jendela", "Lampu kota mulai menyala", "Langkah pelan menuju rumah", "Cerita hari ini selesai", "Esok kita mulai lagi", "Di bawah langit yang sama"];
+    store.media = { present: true, key: "demo", title: "Langit Sore", artist: "Contoh Poniku", album: "", app: "Spotify", playing: true, positionMs: 3000, durationMs: 214000, updatedMs: Date.now(), canNext: true, canPrev: true, canSeek: true };
+    store.thumb = art;
+    store.thumbKey = "demo";
+    document.documentElement.style.setProperty("--art-1", "#ff7a59");
+    document.documentElement.style.setProperty("--art-2", "#7b2ff7");
+    store.lyrics = { synced: lines.map((text, i) => ({ t: i * 2500, text })), plain: [], instrumental: false };
+    store.lyricsKey = "demo";
+    store.lyricsStatus = "ok";
+    await wait(1500);
+    for (;;) {
+      if (store.media) store.media = { ...store.media, positionMs: 0, updatedMs: Date.now() };
+      store.hovered = true;
+      for (const p of ["music", "widgets", "today", "calendar", "prayer", "tools", "ask"] as const) {
+        store.panel = p;
+        await wait(1500);
+      }
+      store.panel = "music";
+      store.lyricsSide = false;
+      await wait(1800);
+      store.lyricsSide = true;
+      await wait(1800);
+      store.hovered = false;
+      await wait(1500);
+      showPeek({ key: "demo", title: "Langit Sore", artist: "Contoh Poniku", app: "Spotify", present: true, playing: true, positionMs: 0, durationMs: 0, updatedMs: Date.now() } as never);
+      await wait(4500);
+      showToast({ icon: "check", title: "Ditambahkan ke Shelf", body: "laporan.pdf", tone: "green" }, 2600);
+      await wait(4000);
     }
   }
 
@@ -109,7 +284,12 @@
     const offs: (() => void)[] = [];
     (async () => {
       await initStore();
-      offs.push(await listen<boolean>("pointer", (e) => (store.hovered = e.payload)));
+      const demo = await invoke<boolean>("demo_mode").catch(() => false);
+      offs.push(
+        await listen<boolean>("pointer", (e) => {
+          if (!demo) store.hovered = e.payload;
+        }),
+      );
       offs.push(
         await listen<string>("hotkey", async (e) => {
           if (e.payload === "ask") {
@@ -142,12 +322,15 @@
             if (fresh.length) {
               store.shelf = [...fresh.map((path) => ({ path, added: Date.now() })), ...store.shelf].slice(0, 40);
               saveShelf();
-              showToast({
-                icon: "check",
-                title: fresh.length === 1 ? "Ditambahkan ke Shelf" : `${fresh.length} file ditambahkan ke Shelf`,
-                body: fresh.length === 1 ? fileName(fresh[0]) : undefined,
-                tone: "green",
-              }, 2600);
+              showToast(
+                {
+                  icon: "check",
+                  title: fresh.length === 1 ? "Ditambahkan ke Shelf" : `${fresh.length} file ditambahkan ke Shelf`,
+                  body: fresh.length === 1 ? fileName(fresh[0]) : undefined,
+                  tone: "green",
+                },
+                2600,
+              );
             }
           } else if (p.type === "leave") {
             store.dragging = false;
@@ -160,6 +343,7 @@
       ready = true;
       await tick();
       requestAnimationFrame(() => invoke("notch_ready").catch(() => {}));
+      if (demo) runDemo();
     })();
     return () => offs.forEach((f) => f());
   });
@@ -174,58 +358,67 @@
   style:--accent={accent}
   style:--accent-ink={accentInk}
 >
+  <svg class="shape" class:lifted={mode !== "idle"} width={WIN_W} height={WIN_H} viewBox="0 0 {WIN_W} {WIN_H}" aria-hidden="true">
+    <defs>
+      <linearGradient id="rimGrad" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stop-color="#19b8ff" />
+        <stop offset="0.5" stop-color="#5b6cff" />
+        <stop offset="1" stop-color="#9a5bff" />
+      </linearGradient>
+    </defs>
+    <path class="body-path" d={geo.path} />
+    {#if THINK.x > 0.01}
+      <path class="rim" d={geo.path} stroke="url(#rimGrad)" style:opacity={THINK.x} />
+    {/if}
+  </svg>
+
   <div
     class="notch"
-    class:open={mode === "open"}
-    class:toast={mode === "toast"}
     class:ready
-    style:width="{size.w}px"
-    style:height="{size.h}px"
+    class:open={mode === "open"}
+    class:ask={askMode}
     role="presentation"
+    style:left="{geo.x0}px"
+    style:top="{geo.dy}px"
+    style:width="{geo.w}px"
+    style:height="{geo.h}px"
+    style:border-radius="{geo.rt}px {geo.rt}px {geo.r}px {geo.r}px"
     onfocusin={onFocusIn}
     onfocusout={onFocusOut}
     onpointerdown={onPointerDown}
+    onwheel={onWheel}
   >
-    <span class="ear l" aria-hidden="true"></span>
-    <span class="ear r" aria-hidden="true"></span>
-    <div class="clip">
+    <!-- Cahaya warna sampul yang naik dari bawah saat lagu diputar. -->
+    <div class="ambient" style:opacity={AMB.x * 0.9}></div>
+    <!-- Cahaya biru-ungu saat Tanya sedang berpikir. -->
+    <div class="think" style:opacity={THINK.x}></div>
     <div class="glow" aria-hidden="true"></div>
 
     <div class="layer mini" class:show={mode === "idle"}>
-      <Collapsed bind:width={collapsedW} />
+      <Collapsed bind:width={collapsedW} touched={touched} />
+    </div>
+
+    <div class="layer peek-layer" class:show={mode === "peek"}>
+      {#if store.peek}<Peek />{/if}
     </div>
 
     <div class="layer toast-layer" class:show={mode === "toast"}>
-      {#if store.toast && mode === "toast"}
-        <Toast t={store.toast} />
-      {/if}
+      {#if store.toast && mode === "toast"}<Toast t={store.toast} />{/if}
     </div>
 
     <div class="layer full" class:show={mode === "open"} inert={mode !== "open"}>
-      <div class="inner" style:width="{OPEN_W}px" bind:clientHeight={contentH}>
-        <header>
-          <Tabs />
-          <div class="actions">
-            <button
-              class="icon-btn"
-              class:on={store.pinned}
-              title={store.pinned ? "Lepas sematan" : "Sematkan agar tetap terbuka"}
-              aria-pressed={store.pinned}
-              onclick={() => (store.pinned = !store.pinned)}
-            >
-              <Pin size={15} strokeWidth={2} />
-            </button>
-            <button class="icon-btn" title="Pengaturan" onclick={() => openSettings()}>
-              <Settings2 size={15} strokeWidth={2} />
-            </button>
-          </div>
-        </header>
+      <div class="inner" style:width="{pageW}px" bind:clientHeight={contentH}>
+        {#if !askMode}
+          <div class="hdr-wrap"><Header title={pageTitle} /></div>
+        {/if}
 
-        <section class="panel">
+        <section class="pages">
           {#key store.panel}
-            <div in:fly={{ y: 6, duration: 260, easing: cubicOut }}>
+            <div class="page" in:pageIn={{ d: dir }} out:pageOut>
               {#if store.panel === "music"}
                 <Music />
+              {:else if store.panel === "widgets"}
+                <Widgets />
               {:else if store.panel === "ask"}
                 <Ask />
               {:else if store.panel === "today"}
@@ -246,8 +439,16 @@
             <Toast t={store.toast} compact ondismiss={dismissToast} />
           </div>
         {/if}
+
+        {#if !askMode}
+          <div class="dots-wrap"><Dots /></div>
+        {/if}
       </div>
-    </div>
+
+      {#if !askMode}
+        <button class="nav l" title="Halaman sebelumnya" onclick={() => go(-1)}><ChevronLeft size={15} strokeWidth={2.4} /></button>
+        <button class="nav r" title="Halaman berikutnya" onclick={() => go(1)}><ChevronRight size={15} strokeWidth={2.4} /></button>
+      {/if}
     </div>
   </div>
 </div>
@@ -256,83 +457,77 @@
   .notch-root {
     position: fixed;
     inset: 0;
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
     pointer-events: none;
   }
 
+  /* Bentuk poni digambar sebagai satu lekukan hitam. */
+  .shape {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+    pointer-events: none;
+    transition: filter 0.5s ease;
+  }
+  .shape.lifted {
+    filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.45));
+  }
+  .body-path {
+    fill: #000;
+  }
+  .rim {
+    fill: none;
+    stroke-width: 1.4;
+    animation: rim-spin 2.4s linear infinite;
+    stroke-dasharray: 60 22;
+  }
+  @keyframes rim-spin {
+    to {
+      stroke-dashoffset: -164;
+    }
+  }
+
+  /* Wadah isi, berbentuk sama dengan poni (tanpa bahu). */
   .notch {
-    --r: 17px;
-    --ear: 10px;
-    position: relative;
+    position: absolute;
+    overflow: hidden;
     pointer-events: auto;
-    background: var(--surface);
-    border-radius: 0 0 var(--r) var(--r);
-    box-shadow:
-      inset 0 -0.5px 0 var(--surface-edge),
-      inset 0.5px 0 0 var(--surface-edge),
-      inset -0.5px 0 0 var(--surface-edge),
-      0 10px 30px -10px rgba(0, 0, 0, 0.5);
     color: var(--text);
     opacity: 0;
-    transform: translateY(-6px);
-    transition:
-      width 0.38s var(--ease-out),
-      height 0.38s var(--ease-out),
-      border-radius 0.38s var(--ease-out),
-      box-shadow 0.3s ease,
-      opacity 0.4s ease,
-      transform 0.5s var(--spring);
+    transition: opacity 0.35s ease;
   }
   .notch.ready {
     opacity: 1;
-    transform: none;
-  }
-  .notch.open,
-  .notch.toast {
-    --r: 26px;
-    --ear: 14px;
-    transition:
-      width 0.56s var(--spring),
-      height 0.56s var(--spring),
-      border-radius 0.5s var(--spring),
-      box-shadow 0.3s ease,
-      opacity 0.4s ease,
-      transform 0.5s var(--spring);
-    box-shadow:
-      inset 0 -0.5px 0 var(--surface-edge),
-      inset 0.5px 0 0 var(--surface-edge),
-      inset -0.5px 0 0 var(--surface-edge),
-      0 24px 60px -18px rgba(0, 0, 0, 0.65),
-      0 4px 14px rgba(0, 0, 0, 0.22);
   }
 
-  /* Lengkung cekung di sudut atas, seperti poni MacBook. */
-  .ear {
+  .ambient {
     position: absolute;
-    top: 0;
-    width: var(--ear);
-    height: var(--ear);
+    left: -10%;
+    right: -10%;
+    bottom: -40%;
+    height: 90%;
     pointer-events: none;
-    transition:
-      width 0.4s var(--spring),
-      height 0.4s var(--spring);
+    background:
+      radial-gradient(50% 60% at 30% 70%, color-mix(in srgb, var(--art-1) 80%, transparent), transparent 70%),
+      radial-gradient(50% 60% at 75% 75%, color-mix(in srgb, var(--art-2) 70%, transparent), transparent 70%);
+    filter: blur(18px);
   }
-  .ear.l {
-    right: 100%;
-    background: radial-gradient(circle at 0 100%, transparent calc(var(--ear) - 0.5px), var(--surface) var(--ear));
-  }
-  .ear.r {
-    left: 100%;
-    background: radial-gradient(circle at 100% 100%, transparent calc(var(--ear) - 0.5px), var(--surface) var(--ear));
-  }
-
-  .clip {
+  .think {
     position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    overflow: hidden;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 46px;
+    pointer-events: none;
+    background: linear-gradient(90deg, #19b8ff, #2d5bff 35%, #7b4bff 70%, #19b8ff);
+    background-size: 200% 100%;
+    animation: think-flow 3s linear infinite;
+    mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.45) 35%, transparent 100%);
+    filter: blur(6px);
+  }
+  @keyframes think-flow {
+    to {
+      background-position: -200% 0;
+    }
   }
 
   .glow {
@@ -342,25 +537,26 @@
     pointer-events: none;
     transition: opacity 0.6s ease;
     background:
-      radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--art-1) 34%, transparent), transparent 60%),
-      radial-gradient(110% 100% at 100% 100%, color-mix(in srgb, var(--art-2) 28%, transparent), transparent 62%);
+      radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--art-1) 30%, transparent), transparent 60%),
+      radial-gradient(110% 100% at 100% 100%, color-mix(in srgb, var(--art-2) 24%, transparent), transparent 62%);
   }
-  :global(.notch-root[data-theme="artwork"]) .glow {
+  :global(.notch-root[data-theme="artwork"]) .open .glow {
     opacity: 1;
   }
 
+  /* Lapisan isi: keluar cepat, masuk sedikit tertunda supaya badan poni bergerak lebih dulu. */
   .layer {
     position: absolute;
     top: 0;
     left: 50%;
     opacity: 0;
     pointer-events: none;
-    transform: translateX(-50%) scale(0.96);
-    filter: blur(3px);
+    transform: translateX(-50%) scale(0.92);
+    filter: blur(6px);
     transition:
-      opacity 0.16s ease,
-      transform 0.3s var(--ease-out),
-      filter 0.2s ease;
+      opacity 0.12s ease,
+      transform 0.25s ease,
+      filter 0.15s ease;
   }
   .layer.show {
     opacity: 1;
@@ -368,40 +564,116 @@
     transform: translateX(-50%);
     filter: none;
     transition:
-      opacity 0.28s ease 0.08s,
-      transform 0.5s var(--spring) 0.04s,
-      filter 0.3s ease 0.06s;
+      opacity 0.3s ease 0.1s,
+      transform 0.6s var(--spring) 0.06s,
+      filter 0.35s ease 0.1s;
   }
   .layer.mini {
     width: 100%;
     height: 34px;
+    top: 0;
+    transform: translateX(-50%) scale(1.15);
+  }
+  .layer.mini.show {
+    transform: translateX(-50%);
+  }
+  .layer.peek-layer {
+    width: 380px;
+    height: 66px;
   }
   .layer.toast-layer {
     width: 380px;
     height: 64px;
   }
 
+  /* Panel terbuka: kepala, isi, lalu titik halaman muncul berurutan. */
+  .layer.full {
+    transform: translateX(-50%);
+    filter: none;
+    transition: opacity 0.1s ease;
+  }
+  .layer.full.show {
+    transition: opacity 0.1s ease;
+  }
+  .hdr-wrap,
+  .pages,
+  .dots-wrap {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+    filter: blur(8px);
+    transition:
+      opacity 0.1s ease,
+      transform 0.2s ease,
+      filter 0.1s ease;
+  }
+  .show .hdr-wrap,
+  .show .pages,
+  .show .dots-wrap {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition:
+      opacity 0.32s ease 0.07s,
+      transform 0.7s var(--spring) 0.05s,
+      filter 0.36s ease 0.07s;
+  }
+  .show .pages {
+    transition-delay: 0.13s, 0.1s, 0.13s;
+  }
+  .show .dots-wrap {
+    transition-delay: 0.2s, 0.17s, 0.2s;
+  }
+
   .inner {
-    padding: 10px 14px 16px;
-  }
-
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 2px 0 12px;
-  }
-  .actions {
-    display: flex;
-    gap: 2px;
-  }
-
-  .panel {
     position: relative;
+    padding-top: 4px;
+  }
+  .ask .inner {
+    padding-top: 0;
+  }
+  .pages {
+    display: grid;
+    transform-origin: top center;
+  }
+  .page {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+  .dots-wrap {
+    padding: 2px 0 6px;
+  }
+
+  .nav {
+    position: absolute;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 32px;
+    margin-top: -6px;
+    border-radius: 8px;
+    color: rgba(255, 255, 255, 0.28);
+    opacity: 0;
+    transition:
+      opacity 0.2s ease,
+      color 0.15s ease,
+      background 0.15s ease;
+  }
+  .nav.l {
+    left: 2px;
+  }
+  .nav.r {
+    right: 2px;
+  }
+  .notch:hover .nav {
+    opacity: 1;
+  }
+  .nav:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.07);
   }
 
   .inline-toast {
-    margin-top: 12px;
+    margin: 8px 14px 0;
   }
 </style>

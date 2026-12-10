@@ -3,7 +3,8 @@
   import MapPin from "@lucide/svelte/icons/map-pin";
   import { openSettings } from "../../lib/api";
   import { formatClock, formatCountdown, METHODS, OBLIGATORY, PRAYER_NAMES, type PrayerKey } from "../../lib/prayer";
-  import { formatTemp, getWeather, type Weather } from "../../lib/weather";
+  import { formatTemp } from "../../lib/weather";
+  import { loadWeather, weatherState } from "../weatherState.svelte";
   import { store } from "../state.svelte";
   import { prayerInfo } from "../prayerState.svelte";
   import WeatherIcon from "../ui/WeatherIcon.svelte";
@@ -23,17 +24,8 @@
     return span > 0 ? Math.min(1, Math.max(0, (store.now - prev) / span)) : 0;
   });
 
-  let weather = $state<Weather | null>(null);
-  let wError = $state(false);
-
-  async function loadWeather() {
-    try {
-      weather = await getWeather(s.place.lat, s.place.lon);
-      wError = false;
-    } catch {
-      wError = true;
-    }
-  }
+  const weather = $derived(weatherState.data);
+  const wError = $derived(weatherState.error);
 
   $effect(() => {
     void s.place.lat;
@@ -42,7 +34,7 @@
   });
 
   onMount(() => {
-    const t = setInterval(loadWeather, 15 * 60_000);
+    const t = setInterval(() => loadWeather(), 60_000);
     return () => clearInterval(t);
   });
 
@@ -62,7 +54,7 @@
         <span class="wlabel">{weather.label}</span>
       </div>
     {:else if wError}
-      <button class="link small" onclick={loadWeather}>Cuaca gagal dimuat, coba lagi</button>
+      <button class="link small" onclick={() => loadWeather(true)}>Cuaca gagal dimuat, coba lagi</button>
     {/if}
   </div>
 
@@ -106,6 +98,9 @@
 </div>
 
 <style>
+  .prayer {
+    padding: 0 20px;
+  }
   .top {
     display: flex;
     align-items: center;

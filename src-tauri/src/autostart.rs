@@ -70,10 +70,10 @@ pub fn disable() -> Result<(), String> {
     }
 }
 
-/// Bila Poniku dipindah atau diperbarui ke lokasi lain, arahkan entri ke exe yang sekarang.
-pub fn repair() {
-    if let (Some(v), Ok(cmd)) = (current_value(), command()) {
-        if v != cmd {
+/// Pastikan entri ada dan menunjuk ke exe yang sedang berjalan.
+pub fn ensure() {
+    if let Ok(cmd) = command() {
+        if current_value().as_deref() != Some(cmd.as_str()) {
             let _ = enable();
         }
     }

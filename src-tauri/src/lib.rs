@@ -111,18 +111,48 @@ fn release_focus(app: AppHandle) {
     }
 }
 
+#[derive(Serialize)]
+struct Battery {
+    percent: Option<u8>,
+    charging: bool,
+}
+
+/// Status baterai untuk cincin kecil di kepala poni. percent kosong bila tidak ada baterai.
+#[tauri::command]
+fn battery() -> Battery {
+    use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    let mut s = SYSTEM_POWER_STATUS::default();
+    if unsafe { GetSystemPowerStatus(&mut s) }.is_err() {
+        return Battery { percent: None, charging: false };
+    }
+    // 128 = tidak ada baterai, 255 = tidak diketahui.
+    let none = s.BatteryFlag & 128 != 0 || s.BatteryFlag == 255 || s.BatteryLifePercent > 100;
+    Battery {
+        percent: if none { None } else { Some(s.BatteryLifePercent) },
+        charging: s.ACLineStatus == 1,
+    }
+}
+
+/// Peragaan animasi otomatis, hanya untuk versi pengembangan (PONIKU_DEMO=1).
+#[tauri::command]
+fn demo_mode() -> bool {
+    cfg!(debug_assertions) && std::env::var("PONIKU_DEMO").is_ok()
+}
+
 #[tauri::command]
 fn get_autostart() -> bool {
     autostart::is_enabled()
 }
 
 #[tauri::command]
-fn set_autostart(on: bool) -> Result<(), String> {
+fn set_autostart(app: AppHandle, on: bool) -> Result<(), String> {
     if on {
-        autostart::enable()
+        autostart::enable()?;
     } else {
-        autostart::disable()
+        autostart::disable()?;
     }
+    // Pilihan pengguna diingat, supaya bisa dipulihkan setelah dipasang ulang.
+    storage::save_json(app, "autostart".into(), serde_json::json!({ "on": on }))
 }
 
 #[tauri::command]
@@ -296,6 +326,8 @@ pub fn run() {
             show_window,
             focus_notch,
             release_focus,
+            demo_mode,
+            battery,
             get_autostart,
             set_autostart,
             open_url,
@@ -322,15 +354,19 @@ pub fn run() {
                 .enabled
                 .store(flag("clipboardHistory", true), Ordering::SeqCst);
 
-            // Saat pertama kali dipakai, nyalakan otomatis bersama Windows.
+            // Jalankan bersama Windows: aktif sejak pertama dipakai, kecuali pengguna mematikannya.
+            // Entri dipulihkan bila hilang (misalnya setelah dipasang ulang) atau menunjuk lokasi lama.
             // Versi pengembangan tidak didaftarkan agar tidak tertinggal di registri.
-            if cfg!(debug_assertions) {
-                // lewati
-            } else if storage::read(&handle, "first_run").is_none() {
-                let _ = autostart::enable();
-                let _ = storage::save_json(handle.clone(), "first_run".into(), serde_json::json!({ "done": true }));
-            } else {
-                autostart::repair();
+            if !cfg!(debug_assertions) {
+                let pref = storage::read(&handle, "autostart").and_then(|v| v.get("on").and_then(|b| b.as_bool()));
+                match pref {
+                    Some(false) => {}
+                    Some(true) => autostart::ensure(),
+                    None => {
+                        autostart::ensure();
+                        let _ = storage::save_json(handle.clone(), "autostart".into(), serde_json::json!({ "on": true }));
+                    }
+                }
             }
 
             if let Some(w) = app.get_webview_window("main") {

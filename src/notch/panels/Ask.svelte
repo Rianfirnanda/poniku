@@ -1,16 +1,15 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { fade } from "svelte/transition";
+  import { fade, fly } from "svelte/transition";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import Languages from "@lucide/svelte/icons/languages";
-  import CornerDownLeft from "@lucide/svelte/icons/corner-down-left";
   import Copy from "@lucide/svelte/icons/copy";
-  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import KeyRound from "@lucide/svelte/icons/key-round";
   import CircleAlert from "@lucide/svelte/icons/circle-alert";
   import Calculator from "@lucide/svelte/icons/calculator";
   import ArrowRightLeft from "@lucide/svelte/icons/arrow-right-left";
   import ClipboardList from "@lucide/svelte/icons/clipboard-list";
+  import X from "@lucide/svelte/icons/x";
   import { hotkeyLabel, invoke, openSettings, openUrl } from "../../lib/api";
   import { evaluate, formatNumber, looksLikeMath, parseCurrency } from "../../lib/calc";
   import { convert, formatMoney } from "../../lib/currency";
@@ -178,254 +177,350 @@
   const lastAnswer = $derived([...askState.turns].reverse().find((t) => t.role === "model")?.text ?? "");
 </script>
 
-<div class="ask">
-  <div class="modes">
-    <div class="pills" role="tablist">
-      <button role="tab" class:on={askState.mode === "ask"} aria-selected={askState.mode === "ask"} onclick={() => setMode("ask")}>
-        <Sparkles size={12} strokeWidth={2.2} /> Tanya
-      </button>
-      <button
-        role="tab"
-        class:on={askState.mode === "translate"}
-        aria-selected={askState.mode === "translate"}
-        onclick={() => setMode("translate")}
-      >
-        <Languages size={12} strokeWidth={2.2} /> Terjemah
-      </button>
-    </div>
-    {#if askState.mode === "translate"}
-      <label class="target">
-        <span>ke</span>
-        <select value={store.settings.translateTarget} onchange={(e) => setTarget(e.currentTarget.value)}>
-          {#each LANGUAGES as l (l.code)}<option value={l.code}>{l.label}</option>{/each}
-        </select>
-      </label>
-    {:else}
-      {#if askKeys}<span class="hint">{askKeys} dari mana saja</span>{/if}
-    {/if}
-  </div>
-
-  <div class="box" class:busy={askState.busy}>
-    <span class="lead">
-      {#if askState.mode === "translate"}<Languages size={16} strokeWidth={2} />{:else}<Sparkles size={16} strokeWidth={2} />{/if}
+<div class="ask" class:busy={askState.busy}>
+  <div class="row">
+    <span class="lead" class:spin={askState.busy}>
+      {#if askState.busy}
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+          {#each [0, 1, 2, 3, 4, 5] as k (k)}
+            <ellipse cx="10" cy="4.2" rx="1.7" ry="3.2" transform="rotate({k * 60} 10 10)" style:opacity={0.35 + k * 0.13} />
+          {/each}
+        </svg>
+      {:else if askState.mode === "translate"}
+        <Languages size={17} strokeWidth={2} />
+      {:else}
+        <Sparkles size={17} strokeWidth={2} />
+      {/if}
     </span>
     <textarea
       bind:this={input}
       bind:value={askState.text}
       rows="1"
       spellcheck="false"
-      placeholder={askState.mode === "translate" ? "Tulis atau tempel teks untuk diterjemahkan" : "Tanya apa saja, atau ketik 25*4+10 dan 100 usd ke idr"}
+      placeholder={askState.busy
+        ? "Sedang berpikir..."
+        : askState.mode === "translate"
+          ? "Tulis atau tempel teks untuk diterjemahkan"
+          : "Tanya, hitung, atau ubah kurs"}
       onkeydown={onKeydown}
     ></textarea>
     {#if askState.mode === "translate"}
-      <button class="icon-btn" title="Tempel dari clipboard" onclick={paste}><ClipboardList size={15} strokeWidth={2} /></button>
+      <select class="lang" title="Terjemahkan ke" value={store.settings.translateTarget} onchange={(e) => setTarget(e.currentTarget.value)}>
+        {#each LANGUAGES as l (l.code)}<option value={l.code}>{l.label}</option>{/each}
+      </select>
+      <button class="rbtn" title="Tempel dari clipboard" onclick={paste}><ClipboardList size={15} strokeWidth={2} /></button>
+    {:else if askKeys && !q}
+      <span class="hint">{askKeys}</span>
     {/if}
-    <span class="enter" class:ready={!!q}><CornerDownLeft size={13} strokeWidth={2.2} /></span>
+    <button
+      class="rbtn"
+      class:on={askState.mode === "translate"}
+      title={askState.mode === "translate" ? "Kembali ke Tanya" : "Terjemahkan"}
+      aria-pressed={askState.mode === "translate"}
+      onclick={() => setMode(askState.mode === "translate" ? "ask" : "translate")}
+    >
+      <Languages size={15} strokeWidth={2} />
+    </button>
+    <button class="rbtn" title="Tutup Tanya" onclick={() => (store.panel = "music")}><X size={15} strokeWidth={2.2} /></button>
   </div>
 
-  {#if quick}
-    <div class="quick" in:fade={{ duration: 150 }}>
-      <span class="qicon">
-        {#if quick.kind === "money"}<ArrowRightLeft size={14} strokeWidth={2.2} />{:else}<Calculator size={14} strokeWidth={2.2} />{/if}
-      </span>
-      <div class="qtext">
-        <div class="qlabel">{quick.label}</div>
-        {#if quick.error}
-          <div class="qerr">{quick.error}</div>
-        {:else if quick.value}
-          <div class="qvalue tnum">{quick.value}</div>
-        {:else}
-          <div class="qvalue loading">Mengambil kurs…</div>
-        {/if}
-      </div>
-      {#if quick.value}
-        <button class="btn" onclick={() => copyWithToast(quick!.value, "Hasil disalin")}><Copy size={12} strokeWidth={2.2} /> Salin</button>
-      {/if}
-    </div>
+  {#if quick || askState.error || askState.busy || askState.turns.length || askState.result || (!hasKey && askState.mode === "ask")}
+    <div class="sep"></div>
   {/if}
 
-  {#if askState.error}
-    <div class="alert" in:fade={{ duration: 150 }}>
-      <CircleAlert size={15} strokeWidth={2.2} />
-      <span>{askState.error.message}</span>
-      {#if askState.error.code === "NO_KEY" || askState.error.code === "KEY_INVALID"}
-        <button class="btn primary" onclick={() => openSettings("ai")}>Atur kunci</button>
-      {/if}
-    </div>
-  {/if}
-
-  {#if askState.mode === "ask"}
-    {#if askState.turns.length || askState.busy}
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="thread scroll" bind:this={thread} onclick={onAnswerClick}>
-        {#each askState.turns as t, i (i)}
-          {#if t.role === "user"}
-            <div class="q">{t.text}</div>
+  <div class="body">
+    {#if quick}
+      <div class="quick" in:fade={{ duration: 150 }}>
+        <span class="qicon">
+          {#if quick.kind === "money"}<ArrowRightLeft size={14} strokeWidth={2.2} />{:else}<Calculator size={14} strokeWidth={2.2} />{/if}
+        </span>
+        <div class="qtext">
+          <div class="qlabel">{quick.label}</div>
+          {#if quick.error}
+            <div class="qerr">{quick.error}</div>
+          {:else if quick.value}
+            <div class="qvalue tnum">{quick.value}</div>
           {:else}
-            <div class="a md">{@html renderMarkdown(t.text)}</div>
+            <div class="qvalue loading">Mengambil kurs...</div>
           {/if}
-        {/each}
-        {#if askState.busy}
-          <div class="thinking" aria-label="Sedang menjawab"><i></i><i></i><i></i></div>
+        </div>
+        {#if quick.value}
+          <button class="pill" onclick={() => copyWithToast(quick!.value, "Hasil disalin")}><Copy size={12} strokeWidth={2.2} /> Salin</button>
         {/if}
-      </div>
-      <div class="foot">
-        <span class="src">Jawaban dari Google Gemini</span>
-        <div class="foot-actions">
-          {#if lastAnswer}
-            <button class="btn" onclick={() => copyWithToast(lastAnswer, "Jawaban disalin")}><Copy size={12} strokeWidth={2.2} /> Salin</button>
-          {/if}
-          <button class="btn" onclick={reset}><RotateCcw size={12} strokeWidth={2.2} /> Baru</button>
-        </div>
-      </div>
-    {:else if !hasKey && !quick}
-      <div class="setup">
-        <span class="setup-icon"><KeyRound size={18} strokeWidth={2} /></span>
-        <div>
-          <div class="setup-title">Hubungkan Gemini untuk mulai bertanya</div>
-          <div class="setup-sub">Kuncinya gratis dari Google AI Studio dan disimpan terenkripsi di laptop ini. Kalkulator dan kurs tetap bisa dipakai tanpa kunci.</div>
-        </div>
-        <button class="btn primary" onclick={() => openSettings("ai")}>Atur kunci</button>
       </div>
     {/if}
-  {:else if askState.busy}
-    <div class="thinking solo"><i></i><i></i><i></i></div>
-  {:else if askState.result}
-    <div class="result" in:fade={{ duration: 160 }}>
-      <div class="rhead">
-        <span>{askState.result.source ? `Dari ${askState.result.source}` : "Terjemahan"}</span>
-        <button class="btn" onclick={() => copyWithToast(askState.result!.text, "Terjemahan disalin")}><Copy size={12} strokeWidth={2.2} /> Salin</button>
+
+    {#if askState.error}
+      <div class="alert" in:fade={{ duration: 150 }}>
+        <CircleAlert size={15} strokeWidth={2.2} />
+        <span>{askState.error.message}</span>
+        {#if askState.error.code === "NO_KEY" || askState.error.code === "KEY_INVALID"}
+          <button class="pill primary" onclick={() => openSettings("ai")}>Atur kunci</button>
+        {/if}
       </div>
-      <div class="rtext scroll">{askState.result.text}</div>
-    </div>
-  {/if}
+    {/if}
+
+    {#if askState.mode === "ask"}
+      {#if askState.turns.length || askState.busy}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div class="thread scroll" bind:this={thread} onclick={onAnswerClick}>
+          {#each askState.turns as t, i (i)}
+            {#if t.role === "user"}
+              <div class="q" in:fly={{ y: 8, duration: 300 }}>{t.text}</div>
+            {:else}
+              <div class="a md" in:fade={{ duration: 400 }}>{@html renderMarkdown(t.text)}</div>
+            {/if}
+          {/each}
+        </div>
+        {#if !askState.busy}
+          <div class="foot">
+            <span class="src">Gemini · Enter untuk bertanya lanjut</span>
+            <div class="foot-actions">
+              {#if lastAnswer}
+                <button class="pill" onclick={() => copyWithToast(lastAnswer, "Jawaban disalin")}>Salin</button>
+              {/if}
+              <button class="pill" onclick={reset}>Obrolan baru</button>
+            </div>
+          </div>
+        {/if}
+      {:else if !hasKey && !quick}
+        <div class="setup">
+          <span class="setup-icon"><KeyRound size={17} strokeWidth={2} /></span>
+          <div class="setup-text">
+            <div class="setup-title">Hubungkan Gemini untuk mulai bertanya</div>
+            <div class="setup-sub">Kuncinya gratis dari Google AI Studio. Kalkulator dan kurs tetap bisa dipakai tanpa kunci.</div>
+          </div>
+          <button class="pill primary" onclick={() => openSettings("ai")}>Atur kunci</button>
+        </div>
+      {/if}
+    {:else if askState.result}
+      <div class="result" in:fade={{ duration: 160 }}>
+        <div class="rtext scroll">{askState.result.text}</div>
+        <div class="foot">
+          <span class="src">{askState.result.source ? `Dari ${askState.result.source}` : "Terjemahan"}</span>
+          <button class="pill" onclick={() => copyWithToast(askState.result!.text, "Terjemahan disalin")}>Salin</button>
+        </div>
+      </div>
+    {/if}
+  </div>
 </div>
 
 <style>
   .ask {
     display: flex;
     flex-direction: column;
-    gap: 10px;
   }
-  .modes {
+  .row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-  }
-  .pills {
-    display: flex;
-    gap: 4px;
-  }
-  .pills button {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 24px;
-    padding: 0 10px;
-    border-radius: 12px;
-    font-size: 12px;
-    font-weight: 550;
-    color: var(--text-2);
-    transition:
-      background 0.15s,
-      color 0.15s;
-  }
-  .pills button:hover {
-    color: var(--text);
-    background: var(--fill-3);
-  }
-  .pills button.on {
-    color: var(--accent-ink);
-    background: var(--accent);
-  }
-  .hint {
-    font-size: 11px;
-    color: var(--text-3);
-  }
-  .target {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  select {
-    height: 24px;
-    padding: 0 8px;
-    border-radius: 6px;
-    background: var(--fill);
-    border: none;
-    outline: none;
-    color: var(--text);
-    font-size: 12px;
-  }
-  select option {
-    background: #2c2c2e;
-  }
-
-  .box {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 9px 10px 9px 12px;
-    border-radius: 12px;
-    background: var(--field);
-    border: 1px solid var(--hair);
-    transition:
-      border-color 0.15s,
-      box-shadow 0.2s;
-  }
-  .box:focus-within {
-    border-color: color-mix(in srgb, var(--accent) 65%, transparent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+    gap: 8px;
+    min-height: 52px;
+    padding: 0 12px 0 20px;
   }
   .lead {
+    flex: none;
     display: grid;
     place-items: center;
-    height: 22px;
-    color: var(--accent);
+    width: 20px;
+    color: #fff;
   }
-  .box.busy .lead {
-    animation: pulse 1.2s ease-in-out infinite;
+  .lead svg {
+    fill: #fff;
   }
-  @keyframes pulse {
-    50% {
-      opacity: 0.35;
+  .lead.spin svg {
+    animation: spin 1.1s steps(6) infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
     }
   }
   textarea {
     flex: 1;
-    min-height: 22px;
-    max-height: 96px;
+    min-width: 0;
     resize: none;
+    border: 0;
+    outline: 0;
     background: transparent;
-    border: none;
-    outline: none;
-    font-size: 14px;
-    line-height: 22px;
-    color: var(--text);
+    padding: 15px 4px;
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: #fff;
+    max-height: 96px;
   }
   textarea::placeholder {
-    color: var(--text-3);
+    color: rgba(255, 255, 255, 0.4);
   }
-  .box .icon-btn {
-    width: 24px;
-    height: 24px;
-    margin-top: -1px;
+  .busy textarea::placeholder {
+    animation: breathe 1.6s ease-in-out infinite;
   }
-  .enter {
+  @keyframes breathe {
+    50% {
+      color: rgba(255, 255, 255, 0.2);
+    }
+  }
+  .hint {
+    flex: none;
+    margin-right: 4px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.3);
+    white-space: nowrap;
+  }
+  .lang {
+    flex: none;
+    height: 26px;
+    max-width: 120px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-size: 12px;
+    outline: none;
+  }
+  .lang option {
+    background: #1c1c1e;
+  }
+  .rbtn {
+    flex: none;
     display: grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    color: var(--text-3);
-    background: var(--fill-3);
-    transition: all 0.2s;
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    color: rgba(255, 255, 255, 0.7);
+    transition:
+      background 0.15s,
+      color 0.15s,
+      transform 0.25s var(--spring);
   }
-  .enter.ready {
-    color: var(--accent-ink);
+  .rbtn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+  }
+  .rbtn:active {
+    transform: scale(0.88);
+  }
+  .rbtn.on {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+
+  .sep {
+    height: 1px;
+    margin: 0 20px;
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 20px;
+  }
+  .body:not(:empty) {
+    padding-top: 12px;
+    padding-bottom: 14px;
+  }
+
+  .thread {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 330px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .q {
+    align-self: flex-end;
+    max-width: 80%;
+    padding: 7px 14px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-size: 13.5px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+  }
+  .a {
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.94);
+    user-select: text;
+  }
+  .a :global(p) {
+    margin: 0 0 8px;
+  }
+  .a :global(p:last-child) {
+    margin-bottom: 0;
+  }
+  .a :global(ul),
+  .a :global(ol) {
+    margin: 0 0 8px 18px;
+  }
+  .a :global(code) {
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.1);
+    font-size: 12.5px;
+  }
+  .a :global(pre) {
+    margin: 0 0 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.07);
+    overflow-x: auto;
+  }
+  .a :global(pre code) {
+    padding: 0;
+    background: none;
+  }
+  .a :global(a) {
+    color: #64b5ff;
+    text-decoration: none;
+  }
+  .a :global(strong) {
+    color: #fff;
+  }
+
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .src {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.38);
+  }
+  .foot-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 12px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      background 0.15s,
+      transform 0.25s var(--spring);
+  }
+  .pill:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+  .pill:active {
+    transform: scale(0.94);
+  }
+  .pill.primary {
     background: var(--accent);
+    color: var(--accent-ink);
   }
 
   .quick {
@@ -433,11 +528,11 @@
     align-items: center;
     gap: 12px;
     padding: 10px 12px;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
-    border: 0.5px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.07);
   }
   .qicon {
+    flex: none;
     display: grid;
     place-items: center;
     width: 30px;
@@ -451,21 +546,19 @@
     min-width: 0;
   }
   .qlabel {
-    font-size: 11.5px;
-    color: var(--text-2);
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.5);
   }
   .qvalue {
     font-size: 19px;
-    font-weight: 650;
+    font-weight: 700;
     letter-spacing: -0.02em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    color: #fff;
   }
   .qvalue.loading {
     font-size: 13px;
     font-weight: 500;
-    color: var(--text-3);
+    color: rgba(255, 255, 255, 0.5);
   }
   .qerr {
     font-size: 12.5px;
@@ -475,135 +568,21 @@
   .alert {
     display: flex;
     align-items: center;
-    gap: 9px;
-    padding: 9px 10px 9px 12px;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--orange) 12%, transparent);
-    color: var(--orange);
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--red) 16%, transparent);
+    color: #ffb4ae;
     font-size: 12.5px;
   }
   .alert span {
     flex: 1;
-    color: var(--text);
-  }
-
-  .thread {
-    max-height: 290px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 2px 4px 2px 2px;
-  }
-  .q {
-    align-self: flex-end;
-    max-width: 80%;
-    padding: 6px 11px;
-    border-radius: 14px 14px 4px 14px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-size: 13px;
-    white-space: pre-wrap;
-  }
-  .a {
-    font-size: 13.5px;
-    line-height: 1.55;
-    color: var(--text);
-    user-select: text;
-  }
-  .md :global(p) {
-    margin: 0 0 6px;
-  }
-  .md :global(p.h) {
-    font-weight: 650;
-    margin-top: 4px;
-  }
-  .md :global(ul),
-  .md :global(ol) {
-    margin: 0 0 6px 18px;
-  }
-  .md :global(li) {
-    margin: 2px 0;
-  }
-  .md :global(code) {
-    font-family: "Cascadia Code", Consolas, monospace;
-    font-size: 12px;
-    padding: 1px 5px;
-    border-radius: 5px;
-    background: var(--fill-2);
-  }
-  .md :global(pre) {
-    margin: 4px 0 8px;
-    padding: 9px 11px;
-    border-radius: 9px;
-    background: var(--field);
-    overflow-x: auto;
-  }
-  .md :global(pre code) {
-    padding: 0;
-    background: none;
-  }
-  .md :global(a) {
-    color: var(--accent);
-    text-decoration: none;
-  }
-
-  .thinking {
-    display: flex;
-    gap: 5px;
-    padding: 6px 2px;
-  }
-  .thinking.solo {
-    justify-content: center;
-    padding: 14px;
-  }
-  .thinking i {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--text-2);
-    animation: dot 1.2s ease-in-out infinite;
-  }
-  .thinking i:nth-child(2) {
-    animation-delay: 0.15s;
-  }
-  .thinking i:nth-child(3) {
-    animation-delay: 0.3s;
-  }
-  @keyframes dot {
-    0%,
-    80%,
-    100% {
-      opacity: 0.25;
-      transform: translateY(0);
-    }
-    40% {
-      opacity: 1;
-      transform: translateY(-3px);
-    }
-  }
-
-  .foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .src {
-    font-size: 11px;
-    color: var(--text-3);
-  }
-  .foot-actions {
-    display: flex;
-    gap: 6px;
   }
 
   .setup {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 12px;
-    border-radius: 12px;
-    background: var(--fill-3);
-    border: 0.5px solid var(--hair);
   }
   .setup-icon {
     flex: none;
@@ -611,38 +590,37 @@
     place-items: center;
     width: 36px;
     height: 36px;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
-    color: var(--accent);
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+  }
+  .setup-text {
+    flex: 1;
+    min-width: 0;
   }
   .setup-title {
-    font-weight: 600;
     font-size: 13px;
+    font-weight: 650;
+    color: #fff;
   }
   .setup-sub {
-    font-size: 12px;
-    color: var(--text-2);
     margin-top: 1px;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: rgba(255, 255, 255, 0.5);
   }
 
   .result {
-    padding: 12px;
-    border-radius: 12px;
-    background: var(--fill-3);
-    border: 0.5px solid var(--hair);
-  }
-  .rhead {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 11.5px;
-    color: var(--text-2);
-    margin-bottom: 6px;
+    flex-direction: column;
+    gap: 10px;
   }
   .rtext {
-    max-height: 220px;
+    max-height: 260px;
+    overflow-y: auto;
     font-size: 14px;
-    line-height: 1.55;
+    line-height: 1.6;
+    color: #fff;
     white-space: pre-wrap;
     user-select: text;
   }

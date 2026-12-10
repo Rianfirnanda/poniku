@@ -7,9 +7,9 @@
   import MapPin from "@lucide/svelte/icons/map-pin";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import { openSettings } from "../../lib/api";
-  import { dayKey, groupByDay, loadIcs, parseIcs, type CalEvent } from "../../lib/calendar";
+  import { dayKey, groupByDay, type CalEvent } from "../../lib/calendar";
   import { store } from "../state.svelte";
-  import { calState } from "./calState.svelte";
+  import { calState, loadCalendar } from "./calState.svelte";
 
   const WEEK = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
@@ -37,29 +37,7 @@
   const selEvents = $derived(byDay.get(dayKey(selected)) ?? []);
   const sameDay = (a: Date, b: Date) => dayKey(a) === dayKey(b);
 
-  async function load(force = false) {
-    const url = store.settings.icalUrl.trim();
-    if (!url) {
-      calState.events = [];
-      calState.error = "";
-      return;
-    }
-    const from = new Date(view.getFullYear(), view.getMonth() - 1, 20);
-    const to = new Date(view.getFullYear(), view.getMonth() + 1, 12);
-    const key = `${url}|${from.getTime()}`;
-    if (!force && calState.key === key) return;
-    calState.loading = true;
-    calState.error = "";
-    try {
-      const text = await loadIcs(url, force);
-      calState.events = parseIcs(text, from, to);
-      calState.key = key;
-    } catch (e) {
-      calState.error = e instanceof Error ? e.message : String(e);
-    } finally {
-      calState.loading = false;
-    }
-  }
+  const load = (force = false) => loadCalendar(view, force);
 
   $effect(() => {
     void view;
@@ -157,17 +135,18 @@
 <style>
   .cal {
     display: flex;
-    gap: 16px;
+    gap: 18px;
+    padding: 0 20px;
   }
   .month {
     flex: none;
-    width: 300px;
+    width: 238px;
   }
   .mhead {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 0 6px 6px;
+    padding: 0 0 4px 4px;
   }
   .mtitle {
     font-size: 15px;
@@ -208,15 +187,15 @@
     position: relative;
     display: grid;
     place-items: center;
-    height: 32px;
+    height: 27px;
   }
   .num {
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 500;
     transition:
       background 0.15s,
@@ -256,7 +235,7 @@
   .events {
     flex: 1;
     min-width: 0;
-    border-left: 0.5px solid var(--hair);
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
     padding-left: 16px;
     display: flex;
     flex-direction: column;
@@ -278,7 +257,7 @@
   }
   .elist {
     list-style: none;
-    max-height: 230px;
+    max-height: 190px;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -288,7 +267,7 @@
     gap: 10px;
     padding: 7px 8px;
     border-radius: 9px;
-    background: var(--fill-3);
+    background: rgba(255, 255, 255, 0.06);
   }
   .bar {
     flex: none;

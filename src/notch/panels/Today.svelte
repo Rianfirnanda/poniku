@@ -8,12 +8,13 @@
   import Pause from "@lucide/svelte/icons/pause";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Droplet from "@lucide/svelte/icons/droplet";
-  import { longDate, mmss, todayKey } from "../../lib/format";
+  import { mmss, todayKey } from "../../lib/format";
   import { store, saveTodos, addWater, pomoToggle, pomoReset } from "../state.svelte";
 
   let draft = $state("");
 
   const left = $derived(store.todos.filter((t) => !t.done).length);
+  const doneCount = $derived(store.todos.length - left);
   const sorted = $derived([...store.todos].sort((a, b) => Number(a.done) - Number(b.done)));
 
   function add() {
@@ -48,16 +49,10 @@
 <div class="today">
   <div class="todo-col">
     <div class="head">
-      <div class="date">{longDate(new Date(store.now))}</div>
-      <div class="count">
-        {#if store.todos.length === 0}
-          Belum ada tugas
-        {:else if left === 0}
-          Semua tugas selesai
-        {:else}
-          {left} tugas tersisa
-        {/if}
-      </div>
+      {#if store.todos.length}<span class="big tnum">{doneCount}<span class="of">/{store.todos.length}</span></span>{/if}
+      <span class="count">
+        {#if store.todos.length === 0}Belum ada tugas hari ini{:else if left === 0}Semua tugas selesai{:else}tugas selesai hari ini{/if}
+      </span>
     </div>
 
     <form
@@ -86,27 +81,29 @@
 
   <div class="side">
     <div class="card pomo">
-      <div class="pomo-modes">
-        <button class:on={store.pomo.mode === "focus"} onclick={() => pomoReset("focus")}>Fokus</button>
-        <button class:on={store.pomo.mode === "break"} onclick={() => pomoReset("break")}>Istirahat</button>
-      </div>
       <div class="ring" data-mode={store.pomo.mode}>
-        <svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true">
+        <svg width="66" height="66" viewBox="0 0 96 96" aria-hidden="true">
           <circle cx="48" cy="48" r={R} class="track" />
           <circle cx="48" cy="48" r={R} class="prog" stroke-dasharray={C} stroke-dashoffset={C * (1 - progress)} />
         </svg>
         <div class="time tnum">{mmss(store.pomoLeft)}</div>
       </div>
-      <div class="pomo-ctl">
-        <button class="round primary" title={store.pomo.running ? "Jeda" : "Mulai"} onclick={pomoToggle}>
-          {#if store.pomo.running}<Pause size={14} fill="currentColor" strokeWidth={1.5} />{:else}<Play
-              size={14}
-              fill="currentColor"
-              strokeWidth={1.5}
-              style="margin-left:1px"
-            />{/if}
-        </button>
-        <button class="round" title="Ulang" onclick={() => pomoReset()}><RotateCcw size={13} strokeWidth={2.2} /></button>
+      <div class="pomo-right">
+        <div class="pomo-modes">
+          <button class:on={store.pomo.mode === "focus"} onclick={() => pomoReset("focus")}>Fokus</button>
+          <button class:on={store.pomo.mode === "break"} onclick={() => pomoReset("break")}>Istirahat</button>
+        </div>
+        <div class="pomo-ctl">
+          <button class="round primary" title={store.pomo.running ? "Jeda" : "Mulai"} onclick={pomoToggle}>
+            {#if store.pomo.running}<Pause size={13} fill="currentColor" strokeWidth={1.5} />{:else}<Play
+                size={13}
+                fill="currentColor"
+                strokeWidth={1.5}
+                style="margin-left:1px"
+              />{/if}
+          </button>
+          <button class="round" title="Ulang" onclick={() => pomoReset()}><RotateCcw size={12} strokeWidth={2.2} /></button>
+        </div>
       </div>
     </div>
 
@@ -135,6 +132,7 @@
   .today {
     display: flex;
     gap: 14px;
+    padding: 0 18px;
   }
   .todo-col {
     flex: 1;
@@ -143,27 +141,36 @@
     flex-direction: column;
   }
   .head {
-    padding: 0 4px 10px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 0 4px 8px;
   }
-  .date {
-    font-size: 17px;
-    font-weight: 680;
-    letter-spacing: -0.02em;
-    text-transform: capitalize;
+  .big {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    color: #fff;
+  }
+  .of {
+    font-size: 15px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.4);
   }
   .count {
     font-size: 12px;
-    color: var(--text-2);
+    color: rgba(255, 255, 255, 0.55);
   }
   .add {
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 34px;
+    height: 32px;
     padding: 0 12px;
-    border-radius: 10px;
-    background: var(--field);
-    border: 1px solid var(--hair);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid transparent;
     color: var(--text-3);
     transition:
       border-color 0.15s,
@@ -188,7 +195,7 @@
   .list {
     list-style: none;
     margin-top: 6px;
-    max-height: 196px;
+    max-height: 132px;
   }
   li {
     display: flex;
@@ -248,21 +255,28 @@
 
   .side {
     flex: none;
-    width: 196px;
+    width: 200px;
     display: flex;
     flex-direction: column;
     gap: 10px;
   }
   .card {
-    border-radius: 14px;
-    background: var(--fill-3);
-    border: 0.5px solid var(--hair);
-    padding: 10px 12px 12px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.07);
+    padding: 10px 12px;
   }
   .pomo {
     display: flex;
-    flex-direction: column;
     align-items: center;
+    gap: 12px;
+  }
+  .pomo-right {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
   .pomo-modes {
     display: flex;
@@ -287,7 +301,7 @@
   }
   .ring {
     position: relative;
-    margin: 10px 0 8px;
+    flex: none;
     --c: var(--accent);
   }
   .ring[data-mode="break"] {
@@ -300,12 +314,12 @@
   .track {
     fill: none;
     stroke: var(--fill);
-    stroke-width: 6;
+    stroke-width: 8;
   }
   .prog {
     fill: none;
     stroke: var(--c);
-    stroke-width: 6;
+    stroke-width: 8;
     stroke-linecap: round;
     transition: stroke-dashoffset 0.3s linear;
   }
@@ -314,8 +328,8 @@
     inset: 0;
     display: grid;
     place-items: center;
-    font-size: 19px;
-    font-weight: 650;
+    font-size: 14px;
+    font-weight: 700;
     letter-spacing: -0.02em;
   }
   .pomo-ctl {

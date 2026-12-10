@@ -1,9 +1,6 @@
 <script lang="ts">
-  import Play from "@lucide/svelte/icons/play";
-  import Pause from "@lucide/svelte/icons/pause";
-  import SkipBack from "@lucide/svelte/icons/skip-back";
-  import SkipForward from "@lucide/svelte/icons/skip-forward";
   import MusicIcon from "@lucide/svelte/icons/music";
+  import MessageSquareQuote from "@lucide/svelte/icons/message-square-quote";
   import { invoke } from "../../lib/api";
   import { activeLine, cleanTrack } from "../../lib/lyrics";
   import { mmss } from "../../lib/format";
@@ -15,11 +12,12 @@
   const dur = $derived(m?.durationMs ?? 0);
   const pct = $derived(dur > 0 ? Math.min(100, (pos / dur) * 100) : 0);
 
-  const synced = $derived(store.lyricsStatus === "ok" && store.lyrics && store.lyricsKey === m?.key ? store.lyrics.synced : []);
-  const plain = $derived(store.lyricsStatus === "ok" && store.lyrics && !synced.length ? store.lyrics.plain : []);
+  const synced = $derived(store.hasLyrics && store.lyrics ? store.lyrics.synced : []);
+  const plain = $derived(store.hasLyrics && store.lyrics && !synced.length ? store.lyrics.plain : []);
   const idx = $derived(synced.length ? activeLine(synced, pos + 250) : -1);
+  const side = $derived(store.lyricsSide && store.hasLyrics);
 
-  const LINE = 26;
+  const LINE = 27;
 
   async function cmd(action: "toggle" | "next" | "prev") {
     if (!m) return;
@@ -63,118 +61,160 @@
 
 {#if !m || !m.present}
   <div class="empty">
-    <span class="empty-icon"><MusicIcon size={22} strokeWidth={1.8} /></span>
-    <div class="title">Tidak ada yang diputar</div>
-    <div class="sub">Putar lagu di Spotify, YouTube, atau pemutar lain. Judul, kontrol, dan liriknya akan muncul di sini.</div>
+    <span class="eicon"><MusicIcon size={20} strokeWidth={1.9} /></span>
+    <div>
+      <div class="etitle">Tidak ada yang diputar</div>
+      <div class="esub">Putar lagu di Spotify, YouTube, atau pemutar lain.</div>
+    </div>
   </div>
 {:else}
-  <div class="player">
-    <div class="art" class:playing={m.playing}>
-      {#if store.thumb}
-        <img src={store.thumb} alt="Sampul {m.title}" />
-      {:else}
-        <MusicIcon size={30} strokeWidth={1.6} />
-      {/if}
-    </div>
-
-    <div class="info">
-      <div class="p-title" title={m.title}>{shown.title}</div>
-      <div class="p-sub" title="{shown.artist} · {m.app}">
-        {shown.artist || "Artis tidak diketahui"}<span class="sep">·</span><span class="app">{m.app}</span>
+  <div class="music" class:side>
+    <div class="player">
+      <div class="top">
+        <div class="art" class:playing={m.playing}>
+          {#if store.thumb}
+            <img src={store.thumb} alt="Sampul {m.title}" />
+          {:else}
+            <MusicIcon size={24} strokeWidth={1.7} />
+          {/if}
+        </div>
+        <div class="meta">
+          <div class="title" title={m.title}>{shown.title}</div>
+          <div class="artist" title="{shown.artist} · {m.app}">{shown.artist || m.app}</div>
+        </div>
       </div>
 
-      {#if dur > 0}
-        <div class="timeline">
-          <span class="t tnum">{mmss(shownPos)}</span>
-          <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div
-            class="bar"
-            class:seekable={m.canSeek}
-            class:dragging
-            bind:this={bar}
-            onpointerdown={down}
-            onpointermove={move}
-            onpointerup={up}
-          >
-            <div class="fill" style:width="{shownPct}%"></div>
-            <div class="knob" style:left="{shownPct}%"></div>
-          </div>
-          <span class="t tnum">{mmss(dur)}</span>
+      <div class="timeline">
+        <span class="t tnum">{dur > 0 ? mmss(shownPos) : ""}</span>
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="bar"
+          class:seekable={m.canSeek && dur > 0}
+          class:dragging
+          bind:this={bar}
+          onpointerdown={down}
+          onpointermove={move}
+          onpointerup={up}
+        >
+          <div class="fill" style:width="{shownPct}%"></div>
         </div>
-      {/if}
+        <span class="t tnum r">{dur > 0 ? "-" + mmss(Math.max(0, dur - shownPos)) : ""}</span>
+      </div>
 
       <div class="controls">
-        <button class="ctl" disabled={!m.canPrev} title="Sebelumnya" onclick={() => cmd("prev")}>
-          <SkipBack size={18} fill="currentColor" strokeWidth={1.5} />
+        <button
+          class="lyr-btn"
+          class:on={side}
+          disabled={!store.hasLyrics}
+          title={store.hasLyrics ? (side ? "Sembunyikan lirik" : "Tampilkan lirik") : "Lirik belum tersedia"}
+          onclick={() => (store.lyricsSide = !store.lyricsSide)}
+        >
+          <MessageSquareQuote size={16} strokeWidth={2} />
         </button>
-        <button class="ctl main" title={m.playing ? "Jeda" : "Putar"} onclick={() => cmd("toggle")}>
-          {#if m.playing}
-            <Pause size={20} fill="currentColor" strokeWidth={1.5} />
-          {:else}
-            <Play size={20} fill="currentColor" strokeWidth={1.5} style="margin-left:2px" />
-          {/if}
-        </button>
-        <button class="ctl" disabled={!m.canNext} title="Berikutnya" onclick={() => cmd("next")}>
-          <SkipForward size={18} fill="currentColor" strokeWidth={1.5} />
-        </button>
+        <div class="main-ctl">
+          <button class="ctl" disabled={!m.canPrev} title="Sebelumnya" onclick={() => cmd("prev")}>
+            <svg viewBox="0 0 24 24" width="17" height="17"><path d="M11 6 3 12l8 6zM21 6l-8 6 8 6z" /></svg>
+          </button>
+          <button class="ctl big" title={m.playing ? "Jeda" : "Putar"} onclick={() => cmd("toggle")}>
+            {#if m.playing}
+              <svg viewBox="0 0 24 24" width="19" height="19"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" /></svg>
+            {:else}
+              <svg viewBox="0 0 24 24" width="19" height="19"><path d="M8 5.2v13.6L19 12z" /></svg>
+            {/if}
+          </button>
+          <button class="ctl" disabled={!m.canNext} title="Berikutnya" onclick={() => cmd("next")}>
+            <svg viewBox="0 0 24 24" width="17" height="17"><path d="m13 6 8 6-8 6zM3 6l8 6-8 6z" /></svg>
+          </button>
+        </div>
+        <span class="app" title={m.app}>{m.app}</span>
       </div>
     </div>
-  </div>
 
-  <div class="lyrics">
-    {#if synced.length}
-      <div class="viewport">
-        <div class="lines" style:transform="translateY({(1 - Math.max(0, idx)) * LINE}px)">
-          {#each synced as l, i (i)}
-            <div class="line" class:active={i === idx} class:past={i < idx}>{l.text || " "}</div>
-          {/each}
-        </div>
+    {#if side}
+      <span class="divider"></span>
+      <div class="lyrics">
+        {#if synced.length}
+          <div class="viewport">
+            <ol class="lines" style:transform="translateY({(1 - Math.max(0, idx)) * LINE}px)">
+              {#each synced as l, i (i)}
+                <li class:on={i === idx} class:near={Math.abs(i - idx) === 1}>{l.text || "· · ·"}</li>
+              {/each}
+            </ol>
+          </div>
+        {:else if plain.length}
+          <div class="plain scroll">
+            {#each plain as l, i (i)}<div>{l}</div>{/each}
+          </div>
+        {/if}
       </div>
-    {:else if plain.length}
-      <div class="plain scroll">
-        {#each plain as l, i (i)}<div>{l}</div>{/each}
-      </div>
-    {:else if store.lyricsStatus === "loading"}
-      <div class="note">Mencari lirik…</div>
-    {:else if store.lyrics?.instrumental}
-      <div class="note">Instrumental</div>
-    {:else if store.lyricsStatus === "none"}
-      <div class="note">Lirik tidak ditemukan. <button class="link" onclick={retryLyrics}>Coba lagi</button></div>
     {/if}
   </div>
+
+  {#if !store.hasLyrics && store.lyricsStatus === "none"}
+    <div class="note">Lirik tidak ditemukan. <button class="link" onclick={retryLyrics}>Coba lagi</button></div>
+  {/if}
 {/if}
 
 <style>
-  .empty-icon {
+  .empty {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 26px 16px;
+  }
+  .eicon {
+    flex: none;
     display: grid;
     place-items: center;
-    width: 46px;
-    height: 46px;
-    border-radius: 14px;
-    background: var(--fill-2);
-    color: var(--text-2);
-    margin-bottom: 4px;
+    width: 50px;
+    height: 50px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.07);
+    color: rgba(255, 255, 255, 0.55);
+  }
+  .etitle {
+    font-size: 14px;
+    font-weight: 650;
+    color: #fff;
+  }
+  .esub {
+    margin-top: 2px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.5);
   }
 
-  .player {
+  .music {
     display: flex;
-    gap: 16px;
+    align-items: stretch;
+    padding: 2px 18px 2px;
+  }
+  .player {
+    flex: 1;
+    min-width: 0;
+  }
+  .side .player {
+    flex: none;
+    width: 236px;
+  }
+
+  .top {
+    display: flex;
     align-items: center;
-    padding: 2px 4px 0;
+    gap: 13px;
   }
   .art {
     flex: none;
-    width: 92px;
-    height: 92px;
-    border-radius: 14px;
+    width: 62px;
+    height: 62px;
+    border-radius: 12px;
     overflow: hidden;
     display: grid;
     place-items: center;
-    background: var(--fill-2);
-    color: var(--text-3);
-    box-shadow: 0 8px 22px -8px rgba(0, 0, 0, 0.6);
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.45);
     transform: scale(0.94);
-    transition: transform 0.5s var(--spring);
+    transition: transform 0.6s var(--spring);
+    box-shadow: 0 6px 20px -8px color-mix(in srgb, var(--art-1) 60%, transparent);
   }
   .art.playing {
     transform: none;
@@ -184,174 +224,193 @@
     height: 100%;
     object-fit: cover;
   }
-
-  .info {
-    flex: 1;
+  .meta {
     min-width: 0;
   }
-  .p-title {
-    font-size: 15.5px;
+  .title {
+    font-size: 15px;
     font-weight: 650;
     letter-spacing: -0.015em;
+    color: #fff;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .p-sub {
+  .artist {
     margin-top: 1px;
-    font-size: 12.5px;
-    color: var(--text-2);
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.5);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .sep {
-    margin: 0 6px;
-    color: var(--text-3);
-  }
-  .app {
-    color: var(--text-3);
   }
 
   .timeline {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 10px;
     margin-top: 10px;
   }
   .t {
-    font-size: 10.5px;
-    color: var(--text-3);
-    min-width: 30px;
+    flex: none;
+    width: 38px;
+    font-size: 11.5px;
+    color: #fff;
   }
-  .t:last-child {
+  .t.r {
     text-align: right;
   }
   .bar {
     position: relative;
     flex: 1;
     height: 4px;
-    border-radius: 4px;
-    background: var(--fill);
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.2);
     transition: height 0.2s var(--spring);
-  }
-  .bar.seekable {
-    cursor: pointer;
-  }
-  .bar.seekable::before {
-    content: "";
-    position: absolute;
-    inset: -8px 0;
   }
   .bar.seekable:hover,
   .bar.dragging {
-    height: 6px;
+    height: 7px;
+  }
+  .bar::before {
+    content: "";
+    position: absolute;
+    inset: -7px 0;
   }
   .fill {
-    position: absolute;
-    inset: 0 auto 0 0;
+    height: 100%;
     border-radius: inherit;
-    background: var(--text);
-    opacity: 0.9;
-  }
-  :global(.notch-root[data-theme="artwork"]) .fill {
-    background: var(--accent);
-  }
-  .knob {
-    position: absolute;
-    top: 50%;
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
     background: #fff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-    transform: translate(-50%, -50%) scale(0);
-    transition: transform 0.2s var(--spring);
-  }
-  .bar.seekable:hover .knob,
-  .bar.dragging .knob {
-    transform: translate(-50%, -50%) scale(1);
   }
 
   .controls {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    margin-top: 6px;
+  }
+  .lyr-btn {
+    justify-self: start;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    color: rgba(255, 255, 255, 0.72);
+    transition:
+      background 0.15s,
+      color 0.15s,
+      transform 0.25s var(--spring);
+  }
+  .lyr-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.09);
+    color: #fff;
+  }
+  .lyr-btn.on {
+    color: var(--accent);
+  }
+  .lyr-btn:disabled {
+    opacity: 0.3;
+  }
+  .main-ctl {
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin-top: 8px;
-    margin-left: -8px;
+    gap: 10px;
   }
   .ctl {
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    color: var(--text);
+    width: 34px;
+    height: 32px;
+    border-radius: 10px;
+    color: #fff;
+    fill: currentColor;
     transition:
       background 0.15s,
-      transform 0.25s var(--spring),
-      opacity 0.15s;
+      transform 0.3s var(--spring);
   }
-  .ctl:hover {
-    background: var(--fill-2);
+  .ctl svg {
+    fill: currentColor;
   }
-  .ctl:active {
-    transform: scale(0.88);
+  .ctl:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .ctl:active:not(:disabled) {
+    transform: scale(0.86);
   }
   .ctl:disabled {
     opacity: 0.3;
   }
-  .ctl.main {
-    width: 40px;
-    height: 40px;
-  }
-
-  .lyrics {
-    margin-top: 14px;
-    border-top: 0.5px solid var(--hair);
-    padding-top: 10px;
-  }
-  .viewport {
-    position: relative;
-    height: 78px;
-    overflow: hidden;
-    mask-image: linear-gradient(to bottom, transparent 0, #000 26%, #000 74%, transparent 100%);
-  }
-  .lines {
-    transition: transform 0.55s var(--spring);
-  }
-  .line {
-    height: 26px;
-    line-height: 26px;
-    text-align: center;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-3);
+  .app {
+    justify-self: end;
+    max-width: 100%;
+    font-size: 10.5px;
+    color: rgba(255, 255, 255, 0.32);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    padding: 0 20px;
-    transform: scale(0.94);
-    transition:
-      color 0.35s ease,
-      transform 0.45s var(--spring);
   }
-  .line.active {
-    color: var(--text);
-    font-weight: 650;
-    transform: scale(1.06);
+  .side .app {
+    display: none;
+  }
+
+  .divider {
+    flex: none;
+    width: 1px;
+    margin: 2px 18px 4px;
+    background: rgba(255, 255, 255, 0.12);
+  }
+  .lyrics {
+    flex: 1;
+    min-width: 0;
+  }
+  .viewport {
+    height: 128px;
+    overflow: hidden;
+    mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 70%, transparent 100%);
+  }
+  .lines {
+    list-style: none;
+    transition: transform 0.6s var(--spring);
+  }
+  .lines li {
+    min-height: 27px;
+    padding: 3px 0;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: -0.01em;
+    color: rgba(255, 255, 255, 0.24);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transform-origin: left center;
+    transition:
+      color 0.4s ease,
+      transform 0.5s var(--spring);
+  }
+  .lines li.near {
+    color: rgba(255, 255, 255, 0.42);
+  }
+  .lines li.on {
+    color: #fff;
+    transform: scale(1.04);
   }
   .plain {
-    max-height: 96px;
-    text-align: center;
-    color: var(--text-2);
-    font-size: 12.5px;
-    line-height: 1.7;
+    max-height: 128px;
+    overflow: auto;
+    font-size: 13px;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.75);
   }
+
   .note {
-    text-align: center;
-    color: var(--text-3);
-    font-size: 12px;
-    padding: 4px 0;
+    padding: 4px 18px 0;
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.45);
+  }
+  .link {
+    color: var(--accent);
+    font-weight: 600;
   }
 </style>

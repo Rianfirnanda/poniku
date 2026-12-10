@@ -1,10 +1,14 @@
 # Poniku
 
-Poni kecil di bagian atas layar Windows. Saat diam, poni menampilkan jam, lagu yang sedang diputar, baris lirik, atau hitung mundur Pomodoro. Arahkan kursor ke poni, panelnya akan terbuka dengan animasi pegas yang halus.
+Poni hitam kecil di bagian atas layar Windows. Saat diam, poni menampilkan jam, lagu yang sedang diputar, baris lirik, atau hitung mundur Pomodoro. Arahkan kursor ke poni, poni akan melebar dengan animasi pegas: jam dan baterai di atas, halaman di tengah, dan titik halaman di bawah. Geser roda mouse atau tekan panah kiri dan kanan untuk berpindah halaman.
 
 ![Poni saat lagu diputar](docs/poni-lirik.png)
 
 ![Musik dan lirik](docs/musik.png)
+
+Saat lagu berganti, poni sebentar menampilkan judul lagu yang baru.
+
+![Lagu baru](docs/lagu-baru.png)
 
 ## Unduh
 
@@ -12,8 +16,8 @@ Buka halaman [Releases](https://github.com/Rianfirnanda/poniku/releases/latest),
 
 | Berkas | Untuk |
 | --- | --- |
-| `Poniku_1.0.0_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
-| `Poniku_1.0.0_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
+| `Poniku_1.1.0_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
+| `Poniku_1.1.0_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
 
 Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah ada di Windows 11. Di Windows 10, pemasang akan mengunduhnya sendiri bila belum ada.
 
@@ -21,9 +25,13 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 
 ## Fitur
 
-**Musik dan lirik.** Membaca lagu dari Spotify, YouTube di browser, Media Player, dan pemutar lain yang terhubung ke kontrol media Windows. Ada sampul album, tombol putar/jeda/lewati, penggeser posisi lagu, serta lirik yang berjalan mengikuti lagu.
+**Musik dan lirik.** Membaca lagu dari Spotify, YouTube di browser, Media Player, dan pemutar lain yang terhubung ke kontrol media Windows. Ada sampul album, tombol putar/jeda/lewati, penggeser posisi lagu dengan sisa waktu, serta lirik yang berjalan di samping pemutar. Warna sampul memancar lembut dari dasar poni.
 
-**Tanya AI dan terjemahan.** Ditenagai Google Gemini, memakai kunci API milik Anda sendiri (gratis). Jawaban berformat rapi dan percakapan bisa dilanjutkan. Mode Terjemah mendukung 20 bahasa.
+**Widget.** Ringkasan cuaca dan waktu sholat berikutnya, minggu ini beserta tanda acara, dan sisa tugas hari ini. Klik kartunya untuk membuka halaman lengkap.
+
+![Widget](docs/widget.png)
+
+**Tanya AI dan terjemahan.** Muncul sebagai kapsul melayang di bawah poni. Ditenagai Google Gemini, memakai kunci API milik Anda sendiri (gratis). Jawaban berformat rapi dan percakapan bisa dilanjutkan. Mode Terjemah mendukung 20 bahasa.
 
 **Kalkulator dan kurs.** Ketik `25*4+10`, `12% dari 350000`, atau `100 usd ke idr`. Hasilnya langsung muncul saat Anda mengetik, tanpa kunci AI.
 
@@ -34,6 +42,8 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 ![Hari ini](docs/hari-ini.png)
 
 **Kalender.** Menampilkan acara Google Calendar, Outlook, atau iCloud lewat alamat iCal rahasia.
+
+![Kalender](docs/kalender.png)
 
 **Waktu sholat dan cuaca.** Dihitung di laptop dari posisi matahari, dengan metode Kemenag RI sebagai bawaan (tersedia juga MWL, ISNA, Umm al-Qura, dan lainnya). Ada pengingat saat masuk waktu sholat dan prakiraan cuaca per jam.
 
@@ -55,7 +65,8 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 | `Ctrl + Alt + Spasi` | Buka Tanya AI dari mana saja |
 | `Ctrl + Alt + O` | Salin teks dari layar |
 | `Esc` | Tutup poni |
-| `Kiri` / `Kanan` | Pindah tab |
+| `Kiri` / `Kanan` | Pindah halaman |
+| Roda mouse di atas poni | Pindah halaman |
 
 Bila sebuah kombinasi sudah dipakai aplikasi lain, Poniku otomatis memakai cadangannya (`Ctrl + Alt + A` untuk Tanya, `Ctrl + Shift + O` untuk OCR). Pintasan yang aktif bisa dilihat di Pengaturan > Pintasan.
 

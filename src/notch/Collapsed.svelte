@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { fade } from "svelte/transition";
+  import { fade, scale } from "svelte/transition";
+  import { backOut } from "svelte/easing";
+  import Bars from "./ui/Bars.svelte";
   import MusicIcon from "@lucide/svelte/icons/music";
   import { store } from "./state.svelte";
   import { activeLine } from "../lib/lyrics";
   import { mmss } from "../lib/format";
 
-  let { width = $bindable(220) }: { width?: number } = $props();
+  let { width = $bindable(170), touched = false }: { width?: number; touched?: boolean } = $props();
 
   const m = $derived(store.media);
   const playing = $derived(!!m?.present && m.playing);
@@ -34,8 +36,8 @@
   });
 
   $effect(() => {
-    const side = 28 + (pomoOn ? 70 : 26);
-    width = line ? Math.min(560, Math.max(260, side * 2 + Math.min(textW, 400) + 20)) : pomoOn ? 250 : 220;
+    const side = 24 + (pomoOn ? 66 : 24);
+    width = line ? Math.min(540, Math.max(250, side * 2 + Math.min(textW, 380) + 24)) : pomoOn ? 230 : playing ? 196 : 170;
   });
 
   const pomoProgress = $derived.by(() => {
@@ -44,10 +46,10 @@
   });
 </script>
 
-<div class="mini">
+<div class="mini" class:touched>
   <div class="side left">
     {#if playing}
-      <div class="art" in:fade={{ duration: 200 }}>
+      <div class="art" in:scale={{ start: 0.4, duration: 420, easing: backOut }}>
         {#if store.thumb}
           <img src={store.thumb} alt="" />
         {:else}
@@ -88,7 +90,7 @@
         {mmss(store.pomoLeft)}
       </span>
     {:else if playing}
-      <span class="eq" aria-hidden="true" in:fade={{ duration: 200 }}><i></i><i></i><i></i><i></i></span>
+      <span class="eq" in:scale={{ start: 0.4, duration: 420, easing: backOut }}><Bars active={playing} count={4} height={14} /></span>
     {:else}
       <span class="clock tnum" in:fade={{ duration: 200 }}>{clock}</span>
     {/if}
@@ -102,9 +104,13 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 34px;
-    padding: 0 16px 1px;
+    height: 30px;
+    padding: 0 15px 1px;
     gap: 10px;
+    transition: transform 0.5s var(--spring);
+  }
+  .mini.touched {
+    transform: translateY(2px);
   }
   .side {
     flex: none;
@@ -144,8 +150,8 @@
     left: -9999px;
   }
   .art {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
     border-radius: 5px;
     overflow: hidden;
     display: grid;
@@ -180,34 +186,5 @@
   .eq {
     display: flex;
     align-items: center;
-    gap: 2px;
-    height: 14px;
-  }
-  .eq i {
-    display: block;
-    width: 2.5px;
-    height: 100%;
-    border-radius: 2px;
-    background: var(--accent);
-    transform-origin: center;
-    animation: eq 1s ease-in-out infinite;
-  }
-  .eq i:nth-child(2) {
-    animation-delay: -0.35s;
-  }
-  .eq i:nth-child(3) {
-    animation-delay: -0.7s;
-  }
-  .eq i:nth-child(4) {
-    animation-delay: -0.15s;
-  }
-  @keyframes eq {
-    0%,
-    100% {
-      transform: scaleY(0.3);
-    }
-    50% {
-      transform: scaleY(1);
-    }
   }
 </style>

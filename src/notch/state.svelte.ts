@@ -1,11 +1,11 @@
 import { invoke, listen, loadJson, saveJson } from "../lib/api";
 import { DEFAULT_SETTINGS, normalize, type Settings } from "../lib/settings";
-import { findLyrics, type Lyrics } from "../lib/lyrics";
+import { cleanTrack, findLyrics, type Lyrics } from "../lib/lyrics";
 import { extractPalette } from "../lib/color";
 import { todayKey } from "../lib/format";
 import { chime } from "../lib/sound";
 
-export type Panel = "music" | "ask" | "today" | "calendar" | "prayer" | "tools";
+export type Panel = "music" | "widgets" | "today" | "calendar" | "prayer" | "tools" | "ask";
 
 export interface MediaInfo {
   present: boolean;
@@ -48,6 +48,9 @@ export interface ShelfItem {
 class Store {
   settings = $state<Settings>({ ...DEFAULT_SETTINGS });
   panel = $state<Panel>("music");
+  /** Lirik ditampilkan di samping pemutar (halaman Musik melebar). */
+  lyricsSide = $state(true);
+  battery = $state<{ percent: number | null; charging: boolean } | null>(null);
   open = $state(false);
   pinned = $state(false);
   hovered = $state(false);
@@ -56,6 +59,8 @@ class Store {
   keyboard = $state(false);
   busy = $state(0);
   toast = $state<ToastData | null>(null);
+  /** Intip lagu singkat saat lagu berganti. */
+  peek = $state<{ key: string; title: string; artist: string; app: string } | null>(null);
   now = $state(Date.now());
 
   media = $state<MediaInfo | null>(null);
@@ -88,6 +93,13 @@ class Store {
     return Math.max(0, p);
   }
 
+  /** Ada lirik untuk lagu yang sedang diputar. */
+  get hasLyrics() {
+    const m = this.media;
+    if (!m?.present || this.lyricsStatus !== "ok" || !this.lyrics || this.lyricsKey !== m.key) return false;
+    return this.lyrics.synced.length > 0 || this.lyrics.plain.length > 0;
+  }
+
   get pomoLeft() {
     return this.pomo.running ? Math.max(0, this.pomo.endsAt - this.now) : this.pomo.remaining;
   }
@@ -102,6 +114,15 @@ export function showToast(t: Omit<ToastData, "id">, ms = 4200) {
   clearTimeout(toastTimer);
   store.toast = { ...t, id: ++toastSeq };
   toastTimer = setTimeout(() => (store.toast = null), ms);
+}
+
+let peekTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function showPeek(m: MediaInfo, ms = 3600) {
+  const t = cleanTrack(m.title, m.artist);
+  clearTimeout(peekTimer);
+  store.peek = { key: m.key, title: t.title || m.title, artist: t.artist, app: m.app };
+  peekTimer = setTimeout(() => (store.peek = null), ms);
 }
 
 export function dismissToast() {
@@ -198,6 +219,10 @@ function onMedia(m: MediaInfo) {
   if (m.key !== prevKey && m.key !== store.lyricsKey) {
     loadLyricsFor(m);
   }
+  // Pembaruan pertama saat aplikasi baru menyala tidak perlu diintip.
+  if (prevKey !== undefined && m.key !== prevKey && m.playing && m.title && !store.open) {
+    showPeek(m);
+  }
   if (m.key !== store.thumbKey) {
     store.thumb = "";
   }
@@ -249,6 +274,15 @@ export async function initStore() {
   await listen<MediaInfo>("media", (e) => onMedia(e.payload));
   await listen<{ key: string; src: string }>("media-thumb", (e) => onThumb(e.payload));
   await listen<string[]>("clip-history", (e) => (store.clips = e.payload));
+
+  const readBattery = () =>
+    invoke<{ percent: number | null; charging: boolean }>("battery")
+      .then((b) => {
+        store.battery = b;
+      })
+      .catch(() => {});
+  readBattery();
+  setInterval(readBattery, 30_000);
 
   const snap = await invoke<{ info: MediaInfo; thumb: { key: string; src: string } | null }>("media_state").catch(() => null);
   if (snap) {

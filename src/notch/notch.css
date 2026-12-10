@@ -16,20 +16,24 @@ body.notch-body {
   --fill-2: rgba(120, 120, 128, 0.16);
   --fill-3: rgba(120, 120, 128, 0.1);
   --hair: rgba(255, 255, 255, 0.08);
-  --surface: rgb(30 30 32);
-  --surface-edge: rgba(255, 255, 255, 0.1);
-  --field: rgba(0, 0, 0, 0.28);
+  /* Bagian atas hitam pekat agar menyatu dengan tepi layar, lalu memudar ke grafit macOS. */
+  --surface: #000;
+  --surface-bg: linear-gradient(180deg, #000 0px, #000 46px, rgb(22 22 24) 300px, rgb(28 28 30) 100%);
+  --surface-edge: rgba(255, 255, 255, 0.07);
+  --field: rgba(255, 255, 255, 0.055);
 }
 
 .notch-root[data-theme="black"] {
   --surface: #000;
+  --surface-bg: #000;
   --surface-edge: rgba(255, 255, 255, 0.06);
   --fill-2: rgba(120, 120, 128, 0.2);
   --field: rgba(255, 255, 255, 0.06);
 }
 
 .notch-root[data-theme="artwork"] {
-  --surface: rgb(17 17 20);
+  --surface: #000;
+  --surface-bg: linear-gradient(180deg, #000 0px, #000 40px, rgb(14 14 17) 220px);
   --surface-edge: rgba(255, 255, 255, 0.08);
   --accent: var(--art-1);
 }
