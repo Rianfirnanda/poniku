@@ -1,3 +1,4 @@
+import { locale } from "./i18n.svelte";
 // Kalkulator cepat dan pengenal konversi mata uang untuk kotak Tanya.
 
 type Tok = { t: "num"; v: number } | { t: "op"; v: string } | { t: "lp" } | { t: "rp" } | { t: "fn"; v: string };
@@ -168,7 +169,7 @@ export function looksLikeMath(src: string) {
 export function formatNumber(n: number, maxFrac = 10) {
   const abs = Math.abs(n);
   if (abs !== 0 && (abs >= 1e15 || abs < 1e-6)) return n.toExponential(6).replace(".", ",");
-  return new Intl.NumberFormat("id-ID", { maximumFractionDigits: maxFrac }).format(n);
+  return new Intl.NumberFormat(locale(), { maximumFractionDigits: maxFrac }).format(n);
 }
 
 export interface CurrencyQuery {

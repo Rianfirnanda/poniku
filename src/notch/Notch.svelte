@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { tr, setLang } from "../lib/i18n.svelte";
   import { onMount, tick } from "svelte";
+  import { isLight, applyFont } from "../lib/appearance.svelte";
   import { fly } from "svelte/transition";
   import { quintOut } from "svelte/easing";
   import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -48,6 +50,9 @@
   // Setelah ditutup dengan Esc, jangan buka lagi sampai kursor keluar dari poni.
   let suppressHover = $state(false);
 
+  const lightOn = $derived(isLight(store.settings.appearance));
+  $effect(() => applyFont(store.settings.font));
+  $effect(() => setLang(store.settings.language));
   const mode = $derived(store.open ? "open" : store.toast ? "toast" : store.peek ? "peek" : "idle");
   const askMode = $derived(mode === "open" && store.panel === "ask");
   const touched = $derived(mode === "idle" && store.hovered && !suppressHover);
@@ -288,6 +293,36 @@
     store.lyricsStatus = "ok";
     await wait(1500);
     for (;;) {
+      // Peragaan 1.4: gaya mata dan emosi di poni tertutup, lalu mode terang dan bahasa Inggris.
+      const base = { ...store.settings };
+      const log = (m: string) => invoke("log_js", { message: `${Date.now()} ${m}` }).catch(() => {});
+      if (store.media) store.media = { ...store.media, playing: false, updatedMs: Date.now() };
+      store.settings = { ...base, mascot: "eyes" };
+      for (const e of ["pill", "round", "anime", "dot", "line"] as const) {
+        store.settings = { ...store.settings, eyeStyle: e };
+        log(`mata ${e}`);
+        await wait(1400);
+        for (const k of ["angry", "dizzy", "sad", "confused"] as const) {
+          react(k, 1300);
+          log(`mata ${e} ${k}`);
+          await wait(1400);
+        }
+      }
+      store.settings = { ...store.settings, eyeStyle: base.eyeStyle, appearance: "light", language: "en" };
+      store.hovered = true;
+      for (const p of ["widgets", "today", "timer", "notes", "calendar", "prayer", "system", "tools", "ask"] as const) {
+        store.panel = p;
+        await wait(1700);
+        log(`terang ${p}`);
+        for (const m of auditLayout(p)) log(`audit-en ${m}`);
+      }
+      store.panel = "music";
+      if (store.media) store.media = { ...store.media, playing: true, updatedMs: Date.now() };
+      await wait(1700);
+      log("terang music");
+      store.hovered = false;
+      store.settings = { ...store.settings, appearance: base.appearance, language: base.language };
+      await wait(1200);
       // Giliran maskot: diam, poni terbuka (maskot ikut turun dan berayun), lalu tertutup lagi.
       for (const k of ["spider", "cat", "bat", "robot", "ghost"] as const) {
         store.settings = { ...store.settings, mascot: k };
@@ -355,7 +390,7 @@
       await wait(2500);
       invoke("log_js", { message: `ukuran peek ${W.x.toFixed(2)} ${H.x.toFixed(2)}` }).catch(() => {});
       await wait(2000);
-      showToast({ icon: "check", title: "Ditambahkan ke Shelf", body: "laporan.pdf", tone: "green" }, 2600);
+      showToast({ icon: "check", title: tr("Ditambahkan ke Shelf"), body: "laporan.pdf", tone: "green" }, 2600);
       await wait(4000);
     }
   }
@@ -405,7 +440,7 @@
               showToast(
                 {
                   icon: "check",
-                  title: fresh.length === 1 ? "Ditambahkan ke Shelf" : `${fresh.length} file ditambahkan ke Shelf`,
+                  title: fresh.length === 1 ? tr("Ditambahkan ke Shelf") : tr("{n} file ditambahkan ke Shelf", { n: fresh.length }),
                   body: fresh.length === 1 ? fileName(fresh[0]) : undefined,
                   tone: "green",
                 },
@@ -441,6 +476,7 @@
   class="notch-root"
   class:reduce-motion={store.settings.reduceMotion}
   data-theme={store.settings.theme}
+  data-mode={lightOn && mode !== "idle" ? "light" : "dark"}
   style:--accent={accent}
   style:--accent-ink={accentInk}
 >
@@ -505,7 +541,7 @@
     <div class="layer full" class:show={mode === "open"} inert={mode !== "open"}>
       <div class="inner" style:width="{pageW}px" bind:clientHeight={contentH}>
         {#if !askMode}
-          <div class="hdr-wrap"><Header title={page.title} hue={page.hue} icon={page.icon} /></div>
+          <div class="hdr-wrap"><Header title={tr(page.title)} hue={page.hue} icon={page.icon} /></div>
         {/if}
 
         <section class="pages">
@@ -581,8 +617,12 @@
   .shape.lifted {
     filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.45));
   }
+  :global(.notch-root[data-mode="light"]) .shape.lifted {
+    filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.22)) drop-shadow(0 0 0.5px rgba(0, 0, 0, 0.3));
+  }
   .body-path {
-    fill: #000;
+    fill: var(--body);
+    transition: fill 0.3s ease;
   }
   .rim {
     fill: none;

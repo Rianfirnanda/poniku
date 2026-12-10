@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, locale } from "../lib/i18n.svelte";
   import { fly } from "svelte/transition";
   import { backOut } from "svelte/easing";
   import Pin from "@lucide/svelte/icons/pin";
@@ -15,11 +16,11 @@
 
   const now = $derived(new Date(store.now));
   const date = $derived(
-    new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric" })
+    new Intl.DateTimeFormat(locale(), { weekday: "short", day: "numeric", month: "short", year: "numeric" })
       .format(now)
       .replace(",", ""),
   );
-  const time = $derived(new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false }).format(now));
+  const time = $derived(new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", hour12: false }).format(now));
 
   const bat = $derived(store.battery?.percent ?? null);
   const C = 2 * Math.PI * 6.5;
@@ -40,7 +41,7 @@
             {@const Icon = icon}
             <span class="chip" style:color={ink}><Icon size={11} strokeWidth={2.4} /></span>
           {/if}
-          {title}
+          <span class="tt">{title}</span>
         </span>
       {/key}
     {:else if playing}
@@ -50,7 +51,7 @@
 
   <div class="center">
     {#if bat !== null}
-      <span class="ring" title="Baterai {bat}%{store.battery?.charging ? ', mengisi' : ''}">
+      <span class="ring" title={tr(store.battery?.charging ? "Baterai {n}%, mengisi" : "Baterai {n}%", { n: bat })}>
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
           <circle cx="8" cy="8" r="6.5" fill="none" stroke={ringColor} stroke-opacity="0.28" stroke-width="2.4" />
           <circle
@@ -69,7 +70,7 @@
         {#if store.battery?.charging}<span class="bolt"><Zap size={7} strokeWidth={3} fill="currentColor" /></span>{/if}
       </span>
     {/if}
-    <button class="when" title="Buka Kalender" onclick={() => (store.panel = "calendar")}>
+    <button class="when" title={tr("Buka Kalender")} onclick={() => (store.panel = "calendar")}>
       <span class="date">{date}</span>
       <b class="time tnum">{time}</b>
     </button>
@@ -78,10 +79,10 @@
   <div class="right">
     <button
       class="hbtn"
-      title="Ganti tokoh poni"
+      title={tr("Ganti tokoh poni")}
       onclick={() => {
         const m = cycleMascot();
-        showToast({ icon: "check", title: `Tema poni: ${m.label}`, body: m.sub, tone: "accent" }, 1800);
+        showToast({ icon: "check", title: tr("Tema poni: {name}", { name: tr(m.label) }), body: tr(m.sub), tone: "accent" }, 1800);
       }}
     >
       <Smile size={13} strokeWidth={2.2} />
@@ -89,13 +90,13 @@
     <button
       class="hbtn"
       class:on={store.pinned}
-      title={store.pinned ? "Lepas sematan" : "Sematkan agar tetap terbuka"}
+      title={store.pinned ? tr("Lepas sematan") : tr("Sematkan agar tetap terbuka")}
       aria-pressed={store.pinned}
       onclick={() => (store.pinned = !store.pinned)}
     >
       <Pin size={13} strokeWidth={2.2} />
     </button>
-    <button class="hbtn" title="Pengaturan" onclick={() => openSettings()}>
+    <button class="hbtn" title={tr("Pengaturan")} onclick={() => openSettings()}>
       <Settings2 size={13} strokeWidth={2.2} />
     </button>
   </div>
@@ -105,6 +106,7 @@
   .hdr {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
+    column-gap: 10px;
     align-items: center;
     height: 34px;
     padding: 0 12px 0 13px;
@@ -118,6 +120,7 @@
     gap: 6px;
   }
   .chip {
+    flex: none;
     display: grid;
     place-items: center;
     width: 18px;
@@ -134,8 +137,14 @@
     font-size: 14.5px;
     font-weight: 650;
     letter-spacing: -0.015em;
-    color: #fff;
+    color: rgb(var(--ink));
     white-space: nowrap;
+    min-width: 0;
+  }
+  .tt {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .center {
     display: flex;
@@ -168,14 +177,14 @@
     transition: background 0.15s;
   }
   .when:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgb(var(--ink) / 0.08);
   }
   .date {
-    color: rgba(255, 255, 255, 0.86);
+    color: rgb(var(--ink) / 0.86);
     font-weight: 500;
   }
   .time {
-    color: #fff;
+    color: rgb(var(--ink));
     font-weight: 700;
   }
   .right {
@@ -189,15 +198,15 @@
     width: 24px;
     height: 24px;
     border-radius: 7px;
-    color: rgba(255, 255, 255, 0.38);
+    color: rgb(var(--ink) / 0.38);
     transition:
       background 0.15s,
       color 0.15s,
       transform 0.25s var(--spring);
   }
   .hbtn:hover {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.09);
+    color: rgb(var(--ink));
+    background: rgb(var(--ink) / 0.09);
   }
   .hbtn:active {
     transform: scale(0.88);

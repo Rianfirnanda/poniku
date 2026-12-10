@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, locale } from "../../lib/i18n.svelte";
   import { onMount } from "svelte";
   import MapPin from "@lucide/svelte/icons/map-pin";
   import { openSettings } from "../../lib/api";
@@ -38,12 +39,12 @@
     return () => clearInterval(t);
   });
 
-  const hourFmt = $derived(new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz }));
+  const hourFmt = $derived(new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz }));
 </script>
 
 <div class="prayer">
   <div class="top">
-    <button class="place" title="Ubah lokasi" onclick={() => openSettings("prayer")}>
+    <button class="place" title={tr("Ubah lokasi")} onclick={() => openSettings("prayer")}>
       <MapPin size={12} strokeWidth={2.4} />
       {s.place.name}
     </button>
@@ -51,17 +52,17 @@
       <div class="now-weather">
         <WeatherIcon icon={weather.icon} size={16} />
         <span class="temp tnum">{formatTemp(weather.temp, s.tempUnit)}</span>
-        <span class="wlabel">{weather.label}</span>
+        <span class="wlabel">{tr(weather.label)}</span>
       </div>
     {:else if wError}
-      <button class="link small" onclick={() => loadWeather(true)}>Cuaca gagal dimuat, coba lagi</button>
+      <button class="link small" onclick={() => loadWeather(true)}>{tr("Cuaca gagal dimuat, coba lagi")}</button>
     {/if}
   </div>
 
   <div class="hero">
     <div>
-      <div class="label">Berikutnya</div>
-      <div class="next-name">{PRAYER_NAMES[info.next.key]}</div>
+      <div class="label">{tr("Berikutnya")}</div>
+      <div class="next-name">{tr(PRAYER_NAMES[info.next.key])}</div>
     </div>
     <div class="hero-right">
       <div class="next-time tnum">{formatClock(info.next.at, tz)}</div>
@@ -73,7 +74,7 @@
   <div class="times">
     {#each order as k (k)}
       <div class="slot" class:current={info.next.current === k} class:next={info.next.key === k} class:minor={k === "imsak" || k === "sunrise"}>
-        <span class="sname">{PRAYER_NAMES[k]}</span>
+        <span class="sname">{tr(PRAYER_NAMES[k])}</span>
         <span class="stime tnum">{formatClock(info.today[k], tz)}</span>
       </div>
     {/each}
@@ -93,7 +94,7 @@
 
   <div class="foot">
     <span>{METHODS[s.prayerMethod]?.label ?? "Kemenag RI"}</span>
-    <span>Cuaca: MET Norway</span>
+    <span>{tr("Cuaca: MET Norway")}</span>
   </div>
 </div>
 

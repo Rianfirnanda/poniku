@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, locale } from "../../lib/i18n.svelte";
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
@@ -11,13 +12,18 @@
   import { store } from "../state.svelte";
   import { calState, loadCalendar } from "./calState.svelte";
 
-  const WEEK = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+  // Nama hari singkat mulai Senin (1 Januari 2024 jatuh pada Senin), mengikuti bahasa.
+  const WEEK = $derived(
+    Array.from({ length: 7 }, (_, i) =>
+      new Intl.DateTimeFormat(locale(), { weekday: "short" }).format(new Date(2024, 0, 1 + i)).replace(".", "").slice(0, 3),
+    ),
+  );
 
   const today = $derived(new Date(store.now));
   let view = $state(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   let selected = $state(new Date());
 
-  const monthLabel = $derived(new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(view));
+  const monthLabel = $derived(new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric" }).format(view));
   const cells = $derived.by(() => {
     const first = new Date(view.getFullYear(), view.getMonth(), 1);
     const offset = (first.getDay() + 6) % 7;
@@ -59,9 +65,9 @@
     selected = n;
   }
 
-  const timeFmt = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const timeFmt = new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", hour12: false });
   function when(e: CalEvent) {
-    if (e.allDay) return "Sepanjang hari";
+    if (e.allDay) return tr("Sepanjang hari");
     return `${timeFmt.format(e.start)}–${timeFmt.format(e.end)}`;
   }
 </script>
@@ -71,9 +77,9 @@
     <div class="mhead">
       <span class="mtitle">{monthLabel}</span>
       <div class="nav">
-        <button class="icon-btn" title="Bulan sebelumnya" onclick={() => shift(-1)}><ChevronLeft size={15} strokeWidth={2.2} /></button>
-        <button class="today-btn" onclick={goToday}>Hari ini</button>
-        <button class="icon-btn" title="Bulan berikutnya" onclick={() => shift(1)}><ChevronRight size={15} strokeWidth={2.2} /></button>
+        <button class="icon-btn" title={tr("Bulan sebelumnya")} onclick={() => shift(-1)}><ChevronLeft size={15} strokeWidth={2.2} /></button>
+        <button class="today-btn" onclick={goToday}>{tr("Hari ini")}</button>
+        <button class="icon-btn" title={tr("Bulan berikutnya")} onclick={() => shift(1)}><ChevronRight size={15} strokeWidth={2.2} /></button>
       </div>
     </div>
     <div class="grid">
@@ -96,23 +102,23 @@
 
   <div class="events">
     <div class="ehead">
-      <span>{new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long" }).format(selected)}</span>
+      <span>{new Intl.DateTimeFormat(locale(), { weekday: "long", day: "numeric", month: "long" }).format(selected)}</span>
       {#if calState.loading}<LoaderCircle size={13} class="spin" />{/if}
     </div>
     {#if !store.settings.icalUrl}
       <div class="connect">
         <span class="cicon"><CalendarDays size={18} strokeWidth={2} /></span>
-        <div class="ctitle">Tampilkan acara Google Calendar</div>
-        <div class="csub">Tempel alamat iCal rahasia kalender Anda di Pengaturan.</div>
-        <button class="btn primary" onclick={() => openSettings("calendar")}>Hubungkan</button>
+        <div class="ctitle">{tr("Tampilkan acara Google Calendar")}</div>
+        <div class="csub">{tr("Tempel alamat iCal rahasia kalender Anda di Pengaturan.")}</div>
+        <button class="btn primary" onclick={() => openSettings("calendar")}>{tr("Hubungkan")}</button>
       </div>
     {:else if calState.error}
       <div class="err">
         <div>{calState.error}</div>
-        <button class="link" onclick={() => load(true)}>Coba lagi</button>
+        <button class="link" onclick={() => load(true)}>{tr("Coba lagi")}</button>
       </div>
     {:else if selEvents.length === 0}
-      <div class="none" in:fade={{ duration: 150 }}>Tidak ada acara</div>
+      <div class="none" in:fade={{ duration: 150 }}>{tr("Tidak ada acara")}</div>
     {:else}
       <ul class="elist scroll">
         {#each selEvents as e (e.id)}
@@ -236,7 +242,7 @@
   .events {
     flex: 1;
     min-width: 0;
-    border-left: 1px solid rgba(255, 255, 255, 0.1);
+    border-left: 1px solid rgb(var(--ink) / 0.1);
     padding-left: 16px;
     display: flex;
     flex-direction: column;
@@ -268,7 +274,7 @@
     gap: 10px;
     padding: 7px 8px;
     border-radius: 9px;
-    background: rgba(255, 255, 255, 0.06);
+    background: rgb(var(--ink) / 0.06);
   }
   .bar {
     flex: none;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../lib/i18n.svelte";
   import Check from "@lucide/svelte/icons/check";
   import Bell from "@lucide/svelte/icons/bell";
   import Timer from "@lucide/svelte/icons/timer";
@@ -20,11 +21,11 @@
 <div class="toast" class:compact data-tone={t.tone ?? "accent"}>
   <span class="badge"><Icon size={compact ? 14 : 16} strokeWidth={2.2} /></span>
   <div class="text">
-    <div class="title">{t.title}</div>
+    <div class="title">{tr(t.title)}</div>
     {#if t.body}<div class="body">{t.body}</div>{/if}
   </div>
   {#if ondismiss}
-    <button class="icon-btn close" title="Tutup" onclick={ondismiss}><X size={13} strokeWidth={2.2} /></button>
+    <button class="icon-btn close" title={tr("Tutup")} onclick={ondismiss}><X size={13} strokeWidth={2.2} /></button>
   {/if}
 </div>
 

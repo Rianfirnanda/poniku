@@ -1,3 +1,4 @@
+import { tr } from "./i18n.svelte";
 import ICAL from "ical.js";
 import { fetchText } from "./api";
 
@@ -39,7 +40,7 @@ export function parseIcs(text: string, from: Date, to: Date): CalEvent[] {
     if (end < from.getTime() || start > to.getTime()) return;
     out.push({
       id: `${uid}@${start}`,
-      title: ev.summary || "(Tanpa judul)",
+      title: ev.summary || tr("(Tanpa judul)"),
       start,
       end,
       allDay: s.isDate,
@@ -85,10 +86,10 @@ let cached: { url: string; at: number; text: string } | null = null;
 export async function loadIcs(url: string, force = false): Promise<string> {
   if (!force && cached && cached.url === url && Date.now() - cached.at < 20 * 60_000) return cached.text;
   const r = await fetchText(url);
-  if (r.status === 404) throw new Error("Alamat kalender tidak ditemukan");
-  if (r.status === 401 || r.status === 403) throw new Error("Kalender tidak bisa diakses. Pakai alamat rahasia iCal.");
-  if (r.status < 200 || r.status >= 300) throw new Error(`Kalender gagal dimuat (HTTP ${r.status})`);
-  if (!r.body.includes("BEGIN:VCALENDAR")) throw new Error("Alamat itu bukan file kalender iCal");
+  if (r.status === 404) throw new Error(tr("Alamat kalender tidak ditemukan"));
+  if (r.status === 401 || r.status === 403) throw new Error(tr("Kalender tidak bisa diakses. Pakai alamat rahasia iCal."));
+  if (r.status < 200 || r.status >= 300) throw new Error(tr("Kalender gagal dimuat (HTTP {code})", { code: r.status }));
+  if (!r.body.includes("BEGIN:VCALENDAR")) throw new Error(tr("Alamat itu bukan file kalender iCal"));
   cached = { url, at: Date.now(), text: r.body };
   return r.body;
 }

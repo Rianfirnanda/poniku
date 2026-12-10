@@ -1,3 +1,4 @@
+import { locale, tr } from "./i18n.svelte";
 import { fetchJson } from "./api";
 import type { CurrencyQuery } from "./calc";
 
@@ -39,14 +40,14 @@ export async function convert(q: CurrencyQuery): Promise<number> {
   const c = await loadRates();
   const a = c.rates[q.from];
   const b = c.rates[q.to];
-  if (!a) throw new Error(`Mata uang ${q.from} tidak dikenal`);
-  if (!b) throw new Error(`Mata uang ${q.to} tidak dikenal`);
+  if (!a) throw new Error(tr("Mata uang {c} tidak dikenal", { c: q.from }));
+  if (!b) throw new Error(tr("Mata uang {c} tidak dikenal", { c: q.to }));
   return (q.amount / a) * b;
 }
 
 export function formatMoney(n: number, cur: string) {
   try {
-    return new Intl.NumberFormat("id-ID", {
+    return new Intl.NumberFormat(locale(), {
       style: "currency",
       currency: cur,
       maximumFractionDigits: Math.abs(n) >= 100 ? 0 : 2,

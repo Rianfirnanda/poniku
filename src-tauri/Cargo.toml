@@ -1,6 +1,6 @@
 [package]
 name = "poniku"
-version = "1.3.0"
+version = "1.4.0"
 description = "Poni kecil yang hidup di bagian atas layar Windows"
 authors = ["Rianfirnanda"]
 license = "MIT"

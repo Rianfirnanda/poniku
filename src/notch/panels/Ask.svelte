@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { tr } from "../../lib/i18n.svelte";
   import { onMount, tick } from "svelte";
   import { fade, fly } from "svelte/transition";
+  import Square from "@lucide/svelte/icons/square";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import Languages from "@lucide/svelte/icons/languages";
   import Copy from "@lucide/svelte/icons/copy";
@@ -13,20 +15,28 @@
   import { hotkeyLabel, invoke, openSettings, openUrl } from "../../lib/api";
   import { evaluate, formatNumber, looksLikeMath, parseCurrency } from "../../lib/calc";
   import { convert, formatMoney } from "../../lib/currency";
-  import { ask, translate, AiError, type Turn } from "../../lib/gemini";
+  import { ask, translate, cancelCli, AiError, PROVIDER_LABEL, type Turn } from "../../lib/gemini";
   import { renderMarkdown } from "../../lib/markdown";
   import { LANGUAGES, saveSettings } from "../../lib/settings";
-  import { store } from "../state.svelte";
+  import { store, react } from "../state.svelte";
   import { copyWithToast } from "../actions";
   import { askState } from "./askState.svelte";
 
   let input: HTMLTextAreaElement | undefined = $state();
   let thread: HTMLDivElement | undefined = $state();
-  let hasKey = $state(true);
+  let keySet = $state(true);
+  let cancelled = false;
+  function stop() {
+    cancelled = true;
+    cancelCli();
+  }
+  // Kunci hanya dibutuhkan untuk Gemini; Claude Code dan Codex memakai langganan di laptop.
+  const hasKey = $derived(store.settings.aiProvider !== "gemini" || keySet);
+  const providerName = $derived(PROVIDER_LABEL[store.settings.aiProvider]);
   let askKeys = $state("");
 
   onMount(() => {
-    invoke<{ set: boolean }>("api_key_status").then((s) => (hasKey = s.set)).catch(() => {});
+    invoke<{ set: boolean }>("api_key_status").then((s) => (keySet = s.set)).catch(() => {});
     hotkeyLabel("ask").then((k) => (askKeys = k));
     const focus = () => input?.focus();
     window.addEventListener("poniku:focus-ask", focus);
@@ -55,16 +65,16 @@
         if (currencyQuery && `${currencyQuery.amount}${currencyQuery.from}${currencyQuery.to}` === key)
           money = { key, value: formatMoney(v, cq.to) };
       } catch (e) {
-        money = { key, value: "", error: e instanceof Error ? e.message : "Kurs tidak tersedia" };
+        money = { key, value: "", error: e instanceof Error ? e.message : tr("Kurs tidak tersedia") };
       }
     }, 250);
   });
 
   const quick = $derived(
     currencyQuery
-      ? { kind: "money" as const, label: `${formatMoney(currencyQuery.amount, currencyQuery.from)} ke ${currencyQuery.to}`, value: money?.value ?? "", error: money?.error }
+      ? { kind: "money" as const, label: tr("{a} ke {b}", { a: formatMoney(currencyQuery.amount, currencyQuery.from), b: currencyQuery.to }), value: money?.value ?? "", error: money?.error }
       : mathResult !== null
-        ? { kind: "math" as const, label: "Hasil hitung", value: formatNumber(mathResult), error: undefined }
+        ? { kind: "math" as const, label: tr("Hasil hitung"), value: formatNumber(mathResult), error: undefined }
         : null,
   );
 
@@ -81,7 +91,7 @@
   async function submit() {
     if (askState.busy) return;
     if (quick?.value) {
-      copyWithToast(quick.value.replace(/^=\s*/, ""), "Hasil disalin");
+      copyWithToast(quick.value.replace(/^=\s*/, ""), tr("Hasil disalin"));
       return;
     }
     if (!q) return;
@@ -92,16 +102,21 @@
     askState.text = "";
     askState.turns = [...askState.turns, { role: "user", text: question }];
     askState.busy = true;
+    cancelled = false;
     await scrollEnd();
     try {
       const prior: Turn[] = askState.turns.slice(0, -1);
-      const answer = await ask(prior, question, store.settings.aiModel, store.settings.aiLanguage);
+      const answer = await ask(prior, question, store.settings);
       askState.turns = [...askState.turns, { role: "model", text: answer }];
-      hasKey = true;
+      react("happy", 1200);
+      if (store.settings.aiProvider === "gemini") keySet = true;
     } catch (e) {
       const err = e instanceof AiError ? e : new AiError("OTHER", String(e));
-      askState.error = err;
-      if (err.code === "NO_KEY") hasKey = false;
+      if (!cancelled) {
+        askState.error = err;
+        react("confused", 2600);
+      }
+      if (err.code === "NO_KEY") keySet = false;
       // Kembalikan pertanyaan agar tidak perlu diketik ulang.
       askState.turns = askState.turns.slice(0, -1);
       askState.text = question;
@@ -113,14 +128,18 @@
 
   async function doTranslate() {
     askState.busy = true;
+    cancelled = false;
     askState.result = null;
     try {
-      askState.result = await translate(q, store.settings.translateTarget, store.settings.aiModel);
-      hasKey = true;
+      askState.result = await translate(q, store.settings.translateTarget, store.settings);
+      if (store.settings.aiProvider === "gemini") keySet = true;
     } catch (e) {
       const err = e instanceof AiError ? e : new AiError("OTHER", String(e));
-      askState.error = err;
-      if (err.code === "NO_KEY") hasKey = false;
+      if (!cancelled) {
+        askState.error = err;
+        react("confused", 2600);
+      }
+      if (err.code === "NO_KEY") keySet = false;
     } finally {
       askState.busy = false;
     }
@@ -198,30 +217,33 @@
       rows="1"
       spellcheck="false"
       placeholder={askState.busy
-        ? "Sedang berpikir..."
+        ? tr("{name} sedang berpikir...", { name: providerName })
         : askState.mode === "translate"
-          ? "Tulis atau tempel teks untuk diterjemahkan"
-          : "Tanya, hitung, atau ubah kurs"}
+          ? tr("Tulis atau tempel teks untuk diterjemahkan")
+          : tr("Tanya, hitung, atau ubah kurs")}
       onkeydown={onKeydown}
     ></textarea>
     {#if askState.mode === "translate"}
-      <select class="lang" title="Terjemahkan ke" value={store.settings.translateTarget} onchange={(e) => setTarget(e.currentTarget.value)}>
-        {#each LANGUAGES as l (l.code)}<option value={l.code}>{l.label}</option>{/each}
+      <select class="lang" title={tr("Terjemahkan ke")} value={store.settings.translateTarget} onchange={(e) => setTarget(e.currentTarget.value)}>
+        {#each LANGUAGES as l (l.code)}<option value={l.code}>{tr(l.label)}</option>{/each}
       </select>
-      <button class="rbtn" title="Tempel dari clipboard" onclick={paste}><ClipboardList size={15} strokeWidth={2} /></button>
+      <button class="rbtn" title={tr("Tempel dari clipboard")} onclick={paste}><ClipboardList size={15} strokeWidth={2} /></button>
     {:else if askKeys && !q}
-      <span class="hint">{askKeys}</span>
+      <span class="hint">{askKeys.replace("Spasi", tr("Spasi"))}</span>
+    {/if}
+    {#if askState.busy && store.settings.aiProvider !== "gemini"}
+      <button class="rbtn" title={tr("Hentikan jawaban")} onclick={stop}><Square size={12} strokeWidth={2.4} fill="currentColor" /></button>
     {/if}
     <button
       class="rbtn"
       class:on={askState.mode === "translate"}
-      title={askState.mode === "translate" ? "Kembali ke Tanya" : "Terjemahkan"}
+      title={askState.mode === "translate" ? tr("Kembali ke Tanya") : tr("Terjemahkan")}
       aria-pressed={askState.mode === "translate"}
       onclick={() => setMode(askState.mode === "translate" ? "ask" : "translate")}
     >
       <Languages size={15} strokeWidth={2} />
     </button>
-    <button class="rbtn" title="Tutup Tanya" onclick={() => (store.panel = "music")}><X size={15} strokeWidth={2.2} /></button>
+    <button class="rbtn" title={tr("Tutup Tanya")} onclick={() => (store.panel = "music")}><X size={15} strokeWidth={2.2} /></button>
   </div>
 
   {#if quick || askState.error || askState.busy || askState.turns.length || askState.result || (!hasKey && askState.mode === "ask")}
@@ -241,11 +263,11 @@
           {:else if quick.value}
             <div class="qvalue tnum">{quick.value}</div>
           {:else}
-            <div class="qvalue loading">Mengambil kurs...</div>
+            <div class="qvalue loading">{tr("Mengambil kurs...")}</div>
           {/if}
         </div>
         {#if quick.value}
-          <button class="pill" onclick={() => copyWithToast(quick!.value, "Hasil disalin")}><Copy size={12} strokeWidth={2.2} /> Salin</button>
+          <button class="pill" onclick={() => copyWithToast(quick!.value, tr("Hasil disalin"))}><Copy size={12} strokeWidth={2.2} /> {tr("Salin")}</button>
         {/if}
       </div>
     {/if}
@@ -255,7 +277,9 @@
         <CircleAlert size={15} strokeWidth={2.2} />
         <span>{askState.error.message}</span>
         {#if askState.error.code === "NO_KEY" || askState.error.code === "KEY_INVALID"}
-          <button class="pill primary" onclick={() => openSettings("ai")}>Atur kunci</button>
+          <button class="pill primary" onclick={() => openSettings("ai")}>{tr("Atur kunci")}</button>
+        {:else if askState.error.code === "CLI_MISSING" || store.settings.aiProvider !== "gemini"}
+          <button class="pill primary" onclick={() => openSettings("ai")}>{tr("Pengaturan AI")}</button>
         {/if}
       </div>
     {/if}
@@ -274,12 +298,12 @@
         </div>
         {#if !askState.busy}
           <div class="foot">
-            <span class="src">Gemini · Enter untuk bertanya lanjut</span>
+            <span class="src">{providerName} {tr("· Enter untuk bertanya lanjut")}</span>
             <div class="foot-actions">
               {#if lastAnswer}
-                <button class="pill" onclick={() => copyWithToast(lastAnswer, "Jawaban disalin")}>Salin</button>
+                <button class="pill" onclick={() => copyWithToast(lastAnswer, tr("Jawaban disalin"))}>{tr("Salin")}</button>
               {/if}
-              <button class="pill" onclick={reset}>Obrolan baru</button>
+              <button class="pill" onclick={reset}>{tr("Obrolan baru")}</button>
             </div>
           </div>
         {/if}
@@ -287,18 +311,18 @@
         <div class="setup">
           <span class="setup-icon"><KeyRound size={17} strokeWidth={2} /></span>
           <div class="setup-text">
-            <div class="setup-title">Hubungkan Gemini untuk mulai bertanya</div>
-            <div class="setup-sub">Kuncinya gratis dari Google AI Studio. Kalkulator dan kurs tetap bisa dipakai tanpa kunci.</div>
+            <div class="setup-title">{tr("Hubungkan Gemini untuk mulai bertanya")}</div>
+            <div class="setup-sub">{tr("Kuncinya gratis dari Google AI Studio. Kalkulator dan kurs tetap bisa dipakai tanpa kunci.")}</div>
           </div>
-          <button class="pill primary" onclick={() => openSettings("ai")}>Atur kunci</button>
+          <button class="pill primary" onclick={() => openSettings("ai")}>{tr("Atur kunci")}</button>
         </div>
       {/if}
     {:else if askState.result}
       <div class="result" in:fade={{ duration: 160 }}>
         <div class="rtext scroll">{askState.result.text}</div>
         <div class="foot">
-          <span class="src">{askState.result.source ? `Dari ${askState.result.source}` : "Terjemahan"}</span>
-          <button class="pill" onclick={() => copyWithToast(askState.result!.text, "Terjemahan disalin")}>Salin</button>
+          <span class="src">{askState.result.source ? tr("Dari {lang}", { lang: tr(askState.result.source) }) : tr("Terjemahan")}</span>
+          <button class="pill" onclick={() => copyWithToast(askState.result!.text, tr("Terjemahan disalin"))}>{tr("Salin")}</button>
         </div>
       </div>
     {/if}
@@ -322,10 +346,10 @@
     display: grid;
     place-items: center;
     width: 20px;
-    color: #fff;
+    color: rgb(var(--ink));
   }
   .lead svg {
-    fill: #fff;
+    fill: rgb(var(--ink));
   }
   .lead.spin svg {
     animation: spin 1.1s steps(6) infinite;
@@ -345,25 +369,25 @@
     padding: 15px 4px;
     font-size: 14.5px;
     line-height: 1.5;
-    color: #fff;
+    color: rgb(var(--ink));
     max-height: 96px;
   }
   textarea::placeholder {
-    color: rgba(255, 255, 255, 0.4);
+    color: rgb(var(--ink) / 0.4);
   }
   .busy textarea::placeholder {
     animation: breathe 1.6s ease-in-out infinite;
   }
   @keyframes breathe {
     50% {
-      color: rgba(255, 255, 255, 0.2);
+      color: rgb(var(--ink) / 0.2);
     }
   }
   .hint {
     flex: none;
     margin-right: 4px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.3);
+    color: rgb(var(--ink) / 0.3);
     white-space: nowrap;
   }
   .lang {
@@ -373,8 +397,8 @@
     padding: 0 8px;
     border: 0;
     border-radius: 13px;
-    background: rgba(255, 255, 255, 0.1);
-    color: #fff;
+    background: rgb(var(--ink) / 0.1);
+    color: rgb(var(--ink));
     font-size: 12px;
     outline: none;
   }
@@ -388,28 +412,28 @@
     width: 30px;
     height: 30px;
     border-radius: 15px;
-    color: rgba(255, 255, 255, 0.7);
+    color: rgb(var(--ink) / 0.7);
     transition:
       background 0.15s,
       color 0.15s,
       transform 0.25s var(--spring);
   }
   .rbtn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: #fff;
+    background: rgb(var(--ink) / 0.1);
+    color: rgb(var(--ink));
   }
   .rbtn:active {
     transform: scale(0.88);
   }
   .rbtn.on {
-    background: rgba(255, 255, 255, 0.14);
-    color: #fff;
+    background: rgb(var(--ink) / 0.14);
+    color: rgb(var(--ink));
   }
 
   .sep {
     height: 1px;
     margin: 0 20px;
-    background: rgba(255, 255, 255, 0.1);
+    background: rgb(var(--ink) / 0.1);
   }
   .body {
     display: flex;
@@ -435,8 +459,8 @@
     max-width: 80%;
     padding: 7px 14px;
     border-radius: 16px;
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
+    background: rgb(var(--ink) / 0.12);
+    color: rgb(var(--ink));
     font-size: 13.5px;
     line-height: 1.4;
     white-space: pre-wrap;
@@ -444,7 +468,7 @@
   .a {
     font-size: 13.5px;
     line-height: 1.6;
-    color: rgba(255, 255, 255, 0.94);
+    color: rgb(var(--ink) / 0.94);
     user-select: text;
   }
   .a :global(p) {
@@ -460,14 +484,14 @@
   .a :global(code) {
     padding: 1px 5px;
     border-radius: 5px;
-    background: rgba(255, 255, 255, 0.1);
+    background: rgb(var(--ink) / 0.1);
     font-size: 12.5px;
   }
   .a :global(pre) {
     margin: 0 0 8px;
     padding: 10px 12px;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.07);
+    background: rgb(var(--ink) / 0.07);
     overflow-x: auto;
   }
   .a :global(pre code) {
@@ -479,7 +503,7 @@
     text-decoration: none;
   }
   .a :global(strong) {
-    color: #fff;
+    color: rgb(var(--ink));
   }
 
   .foot {
@@ -490,7 +514,7 @@
   }
   .src {
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.38);
+    color: rgb(var(--ink) / 0.38);
   }
   .foot-actions {
     display: flex;
@@ -503,8 +527,8 @@
     height: 26px;
     padding: 0 12px;
     border-radius: 13px;
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
+    background: rgb(var(--ink) / 0.12);
+    color: rgb(var(--ink));
     font-size: 12px;
     font-weight: 600;
     white-space: nowrap;
@@ -513,7 +537,7 @@
       transform 0.25s var(--spring);
   }
   .pill:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: rgb(var(--ink) / 0.2);
   }
   .pill:active {
     transform: scale(0.94);
@@ -529,7 +553,7 @@
     gap: 12px;
     padding: 10px 12px;
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.07);
+    background: rgb(var(--ink) / 0.07);
   }
   .qicon {
     flex: none;
@@ -547,18 +571,18 @@
   }
   .qlabel {
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.5);
+    color: rgb(var(--ink) / 0.5);
   }
   .qvalue {
     font-size: 19px;
     font-weight: 700;
     letter-spacing: -0.02em;
-    color: #fff;
+    color: rgb(var(--ink));
   }
   .qvalue.loading {
     font-size: 13px;
     font-weight: 500;
-    color: rgba(255, 255, 255, 0.5);
+    color: rgb(var(--ink) / 0.5);
   }
   .qerr {
     font-size: 12.5px;
@@ -591,8 +615,8 @@
     width: 36px;
     height: 36px;
     border-radius: 11px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #fff;
+    background: rgb(var(--ink) / 0.08);
+    color: rgb(var(--ink));
   }
   .setup-text {
     flex: 1;
@@ -601,13 +625,13 @@
   .setup-title {
     font-size: 13px;
     font-weight: 650;
-    color: #fff;
+    color: rgb(var(--ink));
   }
   .setup-sub {
     margin-top: 1px;
     font-size: 11.5px;
     line-height: 1.4;
-    color: rgba(255, 255, 255, 0.5);
+    color: rgb(var(--ink) / 0.5);
   }
 
   .result {
@@ -620,7 +644,7 @@
     overflow-y: auto;
     font-size: 14px;
     line-height: 1.6;
-    color: #fff;
+    color: rgb(var(--ink));
     white-space: pre-wrap;
     user-select: text;
   }

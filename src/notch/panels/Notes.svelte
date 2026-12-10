@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../../lib/i18n.svelte";
   import { fly, scale } from "svelte/transition";
   import { backOut } from "svelte/easing";
   import { flip } from "svelte/animate";
@@ -17,7 +18,7 @@
 
   function label(n: Note) {
     const first = n.text.trim().split(/\n/)[0] ?? "";
-    return first.slice(0, 18) || "Catatan kosong";
+    return first.slice(0, 18) || tr("Catatan kosong");
   }
 
   function add() {
@@ -81,7 +82,7 @@
       </button>
     {/each}
     {#if store.notes.length < MAX}
-      <button class="add" title="Catatan baru" onclick={add}><Plus size={14} strokeWidth={2.4} /></button>
+      <button class="add" title={tr("Catatan baru")} onclick={add}><Plus size={14} strokeWidth={2.4} /></button>
     {/if}
   </div>
 
@@ -91,7 +92,7 @@
         bind:this={area}
         value={active?.text ?? draft}
         oninput={(e) => edit(e.currentTarget.value)}
-        placeholder="Tulis apa saja. Tersimpan otomatis."
+        placeholder={tr("Tulis apa saja. Tersimpan otomatis.")}
         spellcheck="false"
       ></textarea>
       <div class="foot">
@@ -101,17 +102,17 @@
               class="sw"
               class:on={active?.color === c}
               style:background={c}
-              aria-label="Warna catatan"
+              aria-label={tr("Warna catatan")}
               disabled={!active}
               onclick={() => recolor(c)}
             ></button>
           {/each}
         </div>
-        <span class="count tnum">{words} kata</span>
-        <button class="act" title="Salin" disabled={!active?.text} onclick={() => active && copyWithToast(active.text, "Catatan disalin")}>
+        <span class="count tnum">{words} {tr("kata")}</span>
+        <button class="act" title={tr("Salin")} disabled={!active?.text} onclick={() => active && copyWithToast(active.text, tr("Catatan disalin"))}>
           <Copy size={13} strokeWidth={2.2} />
         </button>
-        <button class="act" title="Hapus catatan" disabled={!active} onclick={remove}><Trash2 size={13} strokeWidth={2.2} /></button>
+        <button class="act" title={tr("Hapus catatan")} disabled={!active} onclick={remove}><Trash2 size={13} strokeWidth={2.2} /></button>
       </div>
     </div>
   {/key}
@@ -142,8 +143,8 @@
     border-radius: 12px;
     font-size: 11.5px;
     font-weight: 600;
-    color: rgba(255, 255, 255, 0.65);
-    background: rgba(255, 255, 255, 0.06);
+    color: rgb(var(--ink) / 0.65);
+    background: rgb(var(--ink) / 0.06);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -159,7 +160,7 @@
     background: var(--c);
   }
   .tab.on {
-    color: #fff;
+    color: rgb(var(--ink));
     background: color-mix(in srgb, var(--c) 26%, transparent);
   }
   .add {
@@ -169,12 +170,12 @@
     width: 24px;
     height: 24px;
     border-radius: 12px;
-    color: #fff;
-    background: rgba(255, 255, 255, 0.1);
+    color: rgb(var(--ink));
+    background: rgb(var(--ink) / 0.1);
     transition: transform 0.3s var(--spring), background 0.15s;
   }
   .add:hover {
-    background: rgba(255, 255, 255, 0.18);
+    background: rgb(var(--ink) / 0.18);
     transform: rotate(90deg);
   }
   .paper {
@@ -182,7 +183,7 @@
     border-radius: 14px;
     background:
       linear-gradient(160deg, color-mix(in srgb, var(--c) 22%, transparent), color-mix(in srgb, var(--c) 8%, transparent)),
-      rgba(255, 255, 255, 0.03);
+      rgb(var(--ink) / 0.03);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent);
     transition: background 0.4s;
   }
@@ -207,10 +208,10 @@
     padding: 10px 14px 4px 16px;
     font-size: 13.5px;
     line-height: 1.55;
-    color: #fff;
+    color: rgb(var(--ink));
   }
   textarea::placeholder {
-    color: rgba(255, 255, 255, 0.38);
+    color: rgb(var(--ink) / 0.38);
   }
   .foot {
     display: flex;
@@ -234,12 +235,12 @@
   }
   .sw.on {
     box-shadow:
-      0 0 0 2px #000,
-      0 0 0 3.5px rgba(255, 255, 255, 0.85);
+      0 0 0 2px var(--surface),
+      0 0 0 3.5px rgb(var(--ink) / 0.85);
   }
   .count {
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.45);
+    color: rgb(var(--ink) / 0.45);
     margin-right: 4px;
   }
   .act {
@@ -248,12 +249,12 @@
     width: 26px;
     height: 26px;
     border-radius: 8px;
-    color: rgba(255, 255, 255, 0.7);
+    color: rgb(var(--ink) / 0.7);
     transition: background 0.15s, color 0.15s;
   }
   .act:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.1);
-    color: #fff;
+    background: rgb(var(--ink) / 0.1);
+    color: rgb(var(--ink));
   }
   .act:disabled {
     opacity: 0.3;

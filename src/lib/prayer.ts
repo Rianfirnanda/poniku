@@ -1,3 +1,4 @@
+import { locale, tr } from "./i18n.svelte";
 // Perhitungan waktu sholat berdasarkan posisi matahari (algoritma PrayTimes).
 
 export interface Method {
@@ -193,9 +194,9 @@ export function nextPrayer(
 export function formatClock(ms: number, tz: string) {
   if (!Number.isFinite(ms)) return "--.--";
   try {
-    return new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz }).format(ms);
+    return new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz }).format(ms);
   } catch {
-    return new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false }).format(ms);
+    return new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", hour12: false }).format(ms);
   }
 }
 
@@ -203,7 +204,7 @@ export function formatCountdown(ms: number) {
   const total = Math.max(0, Math.round(ms / 60_000));
   const h = Math.floor(total / 60);
   const m = total % 60;
-  if (h === 0) return `${m} menit lagi`;
-  if (m === 0) return `${h} jam lagi`;
-  return `${h} jam ${m} menit lagi`;
+  if (h === 0) return tr("{m} menit lagi", { m });
+  if (m === 0) return tr("{h} jam lagi", { h });
+  return tr("{h} jam {m} menit lagi", { h, m });
 }

@@ -1,6 +1,25 @@
 import { loadJson, saveJson } from "./api";
 
 export type Theme = "macos" | "black" | "artwork";
+export type FontId = "inter" | "segoe" | "rounded" | "grotesk" | "serif" | "mono";
+export const FONTS: Record<FontId, { label: string; stack: string }> = {
+  inter: { label: "Inter", stack: '"Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif' },
+  segoe: { label: "Segoe UI", stack: '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif' },
+  rounded: { label: "Nunito", stack: '"Nunito Variable", "Segoe UI", system-ui, sans-serif' },
+  grotesk: { label: "Space Grotesk", stack: '"Space Grotesk Variable", "Segoe UI", system-ui, sans-serif' },
+  serif: { label: "Georgia", stack: 'Georgia, "Times New Roman", serif' },
+  mono: { label: "Cascadia", stack: '"Cascadia Code", "Cascadia Mono", Consolas, monospace' },
+};
+export type EyeStyle = "pill" | "round" | "dot" | "anime" | "line";
+export const EYE_STYLES: { id: EyeStyle; label: string }[] = [
+  { id: "pill", label: "Kapsul" },
+  { id: "round", label: "Bulat" },
+  { id: "anime", label: "Anime" },
+  { id: "dot", label: "Titik" },
+  { id: "line", label: "Garis" },
+];
+export type Appearance = "dark" | "light" | "system";
+export type AiProvider = "gemini" | "claude" | "codex";
 export type Mascot = "eyes" | "spider" | "cat" | "bat" | "robot" | "ghost" | "none";
 
 /** Tema poni: tokoh kecil yang hidup di poni. */
@@ -25,6 +44,14 @@ export interface Place {
 
 export interface Settings {
   theme: Theme;
+  /** Mode terang atau gelap untuk poni dan jendela Pengaturan. */
+  appearance: Appearance;
+  /** Jenis huruf seluruh aplikasi. */
+  font: FontId;
+  /** Bentuk mata di poni. */
+  eyeStyle: EyeStyle;
+  /** Bahasa tampilan aplikasi. */
+  language: "id" | "en";
   accent: Accent;
   hoverDelay: "fast" | "normal" | "slow";
   hideFullscreen: boolean;
@@ -32,6 +59,10 @@ export interface Settings {
   clipboardHistory: boolean;
   reduceMotion: boolean;
   aiModel: string;
+  /** Sumber AI: Gemini (kunci API) atau langganan yang terpasang di laptop. */
+  aiProvider: AiProvider;
+  claudeModel: string;
+  codexModel: string;
   aiLanguage: string;
   translateTarget: string;
   place: Place;
@@ -54,6 +85,10 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "macos",
+  appearance: "dark",
+  font: "inter",
+  eyeStyle: "pill",
+  language: "id",
   accent: "blue",
   hoverDelay: "normal",
   hideFullscreen: true,
@@ -61,6 +96,9 @@ export const DEFAULT_SETTINGS: Settings = {
   clipboardHistory: true,
   reduceMotion: false,
   aiModel: "gemini-flash-latest",
+  aiProvider: "gemini",
+  claudeModel: "",
+  codexModel: "",
   aiLanguage: "Bahasa Indonesia",
   translateTarget: "id",
   place: { name: "Bengkulu", region: "Bengkulu, Indonesia", lat: -3.7928, lon: 102.2608, tz: "Asia/Jakarta" },
@@ -125,6 +163,10 @@ function clampNum(v: unknown, min: number, max: number, d: number) {
 export function normalize(raw: unknown): Settings {
   const s = { ...DEFAULT_SETTINGS, ...(raw && typeof raw === "object" ? (raw as Partial<Settings>) : {}) };
   if (!["macos", "black", "artwork"].includes(s.theme)) s.theme = "macos";
+  if (!["dark", "light", "system"].includes(s.appearance)) s.appearance = "dark";
+  if (!(s.font in FONTS)) s.font = "inter";
+  if (!EYE_STYLES.some((e) => e.id === s.eyeStyle)) s.eyeStyle = "pill";
+  if (s.language !== "en") s.language = "id";
   if (!(s.accent in ACCENTS)) s.accent = "blue";
   if (!["fast", "normal", "slow"].includes(s.hoverDelay)) s.hoverDelay = "normal";
   const p = s.place as Partial<Place> | undefined;
@@ -135,6 +177,9 @@ export function normalize(raw: unknown): Settings {
   s.breakMin = clampNum(s.breakMin, 1, 60, 5);
   if (typeof s.aiModel !== "string" || !s.aiModel.trim()) s.aiModel = DEFAULT_SETTINGS.aiModel;
   if (typeof s.icalUrl !== "string") s.icalUrl = "";
+  if (!["gemini", "claude", "codex"].includes(s.aiProvider)) s.aiProvider = "gemini";
+  if (typeof s.claudeModel !== "string") s.claudeModel = "";
+  if (typeof s.codexModel !== "string") s.codexModel = "";
   if (typeof s.eyes !== "boolean") s.eyes = true;
   // Pengguna lama yang mematikan mata mendapat poni polos.
   const rawMascot = raw && typeof raw === "object" ? (raw as Partial<Settings>).mascot : undefined;

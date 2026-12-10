@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../../lib/i18n.svelte";
   import { fade, scale } from "svelte/transition";
   import { backOut } from "svelte/easing";
   import Sun from "@lucide/svelte/icons/sun";
@@ -71,9 +72,9 @@
       const path = await invoke<string>("save_photo", { pngBase64: data });
       lastPhoto = path;
       react("love", 1800);
-      showToast({ icon: "check", title: "Foto disimpan", body: `Gambar > Poniku > ${fileName(path)}`, tone: "green" }, 3600);
+      showToast({ icon: "check", title: tr("Foto disimpan"), body: tr("Gambar > Poniku > {file}", { file: fileName(path) }), tone: "green" }, 3600);
     } catch (e) {
-      showToast({ icon: "alert", title: "Foto gagal disimpan", body: String(e), tone: "red" }, 4200);
+      showToast({ icon: "alert", title: tr("Foto gagal disimpan"), body: String(e), tone: "red" }, 4200);
     }
   }
 </script>
@@ -87,16 +88,16 @@
       <div class="state" in:fade={{ duration: 200 }}>
         {#if status === "starting"}
           <span class="spinner"></span>
-          <span>Menyalakan kamera...</span>
+          <span>{tr("Menyalakan kamera...")}</span>
         {:else}
           <CameraOff size={22} strokeWidth={1.8} />
           {#if status === "denied"}
-            <span>Windows belum mengizinkan aplikasi memakai kamera.</span>
-            <button class="pill" onclick={() => openUrl("ms-settings:privacy-webcam").catch(() => {})}>Buka pengaturan kamera</button>
+            <span>{tr("Windows belum mengizinkan aplikasi memakai kamera.")}</span>
+            <button class="pill" onclick={() => openUrl("ms-settings:privacy-webcam").catch(() => {})}>{tr("Buka pengaturan kamera")}</button>
           {:else if status === "missing"}
-            <span>Kamera tidak ditemukan di laptop ini.</span>
+            <span>{tr("Kamera tidak ditemukan di laptop ini.")}</span>
           {:else}
-            <span>Kamera sedang dipakai aplikasi lain atau tidak bisa dibuka.</span>
+            <span>{tr("Kamera sedang dipakai aplikasi lain atau tidak bisa dibuka.")}</span>
           {/if}
         {/if}
       </div>
@@ -110,18 +111,18 @@
     {#if flash}<span class="flash" out:fade={{ duration: 360 }}></span>{/if}
 
     <div class="bar">
-      <button class="tool" class:on={light} title="Lampu cermin" aria-pressed={light} onclick={() => (light = !light)}>
+      <button class="tool" class:on={light} title={tr("Lampu cermin")} aria-pressed={light} onclick={() => (light = !light)}>
         <Sun size={14} strokeWidth={2.3} />
       </button>
-      <button class="tool" class:on={!flip} title="Balik gambar" aria-pressed={!flip} onclick={() => (flip = !flip)}>
+      <button class="tool" class:on={!flip} title={tr("Balik gambar")} aria-pressed={!flip} onclick={() => (flip = !flip)}>
         <FlipHorizontal size={14} strokeWidth={2.3} />
       </button>
-      <button class="shutter" title="Ambil foto (hitung mundur 3 detik)" disabled={status !== "live" || !!count} onclick={shoot}>
+      <button class="shutter" title={tr("Ambil foto (hitung mundur 3 detik)")} disabled={status !== "live" || !!count} onclick={shoot}>
         <Camera size={15} strokeWidth={2.3} />
       </button>
       <button
         class="tool"
-        title="Buka foto terakhir di folder"
+        title={tr("Buka foto terakhir di folder")}
         disabled={!lastPhoto}
         onclick={() => invoke("reveal_path", { path: lastPhoto }).catch(() => {})}
       >
@@ -140,8 +141,8 @@
     height: 206px;
     border-radius: 18px;
     overflow: hidden;
-    background: radial-gradient(120% 100% at 50% 0%, rgba(191, 90, 242, 0.22), rgba(255, 255, 255, 0.03));
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    background: radial-gradient(120% 100% at 50% 0%, rgba(191, 90, 242, 0.22), rgb(var(--ink) / 0.03));
+    box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.08);
     transition: box-shadow 0.4s ease;
   }
   /* Lampu cermin: bingkai putih terang yang ikut menerangi wajah. */
@@ -177,13 +178,13 @@
     padding: 0 30px;
     text-align: center;
     font-size: 12.5px;
-    color: rgba(255, 255, 255, 0.7);
+    color: rgb(var(--ink) / 0.7);
   }
   .spinner {
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    border: 2.5px solid rgba(255, 255, 255, 0.15);
+    border: 2.5px solid rgb(var(--ink) / 0.15);
     border-top-color: #bf5af2;
     animation: spin 0.8s linear infinite;
   }

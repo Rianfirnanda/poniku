@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../lib/i18n.svelte";
   import Minus from "@lucide/svelte/icons/minus";
   import Plus from "@lucide/svelte/icons/plus";
   let {
@@ -16,9 +17,9 @@
 </script>
 
 <div class="stepper">
-  <button aria-label="Kurangi" disabled={value <= min} onclick={() => set(value - 1)}><Minus size={12} strokeWidth={2.5} /></button>
+  <button aria-label={tr("Kurangi")} disabled={value <= min} onclick={() => set(value - 1)}><Minus size={12} strokeWidth={2.5} /></button>
   <span class="v tnum">{value > 0 && min < 0 ? "+" : ""}{value}{suffix}</span>
-  <button aria-label="Tambah" disabled={value >= max} onclick={() => set(value + 1)}><Plus size={12} strokeWidth={2.5} /></button>
+  <button aria-label={tr("Tambah")} disabled={value >= max} onclick={() => set(value + 1)}><Plus size={12} strokeWidth={2.5} /></button>
 </div>
 
 <style>

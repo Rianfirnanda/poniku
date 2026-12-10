@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../../lib/i18n.svelte";
   // Pengendali maskot: ayunan bandul yang ikut terdorong saat poni bergerak, ditarik dengan mouse,
   // disapa dengan klik, dan bereaksi mengikuti suasana (musik, fokus, malam, notifikasi).
   import { onMount } from "svelte";
@@ -62,6 +63,11 @@
   }
 
   // Suasana yang ditampilkan: kelelawar tidur di siang hari dan bangun di malam hari.
+  const MOOD_SAYS: Partial<Record<Mood, string>> = {
+    angry: "Hei, sudah!",
+    dizzy: "Pusing...",
+  };
+
   function shownMood(base: Mood, t: number): Mood {
     const acting = t < actUntil;
     if (kind === "bat") {
@@ -90,7 +96,7 @@
       om += dir * (kind === "cat" ? 3 : 2);
     }
     const lines = spec.says;
-    say(lines[Math.floor(Math.random() * lines.length)]);
+    say(tr(MOOD_SAYS[k] ?? lines[Math.floor(Math.random() * lines.length)]));
   }
 
   function nextMascot() {
@@ -148,7 +154,15 @@
       /* penunjuk tiruan */
     }
     if (!dragging) poke();
-    else om = Math.max(-9, Math.min(9, om));
+    else {
+      // Dilempar keras membuat pusing.
+      if (Math.abs(om) > 5.5) {
+        react("dizzy", 2400);
+        say(tr(MOOD_SAYS.dizzy!));
+        actUntil = rig.t + 2;
+      }
+      om = Math.max(-9, Math.min(9, om));
+    }
     dragging = false;
     lastSent = "";
   }
@@ -354,7 +368,7 @@
   // Sapaan singkat saat maskot pertama muncul atau diganti.
   onMount(() => {
     const label = MASCOTS.find((m) => m.id === kind)?.label ?? "";
-    const id = setTimeout(() => say(kind === "bat" ? "Hoaam..." : `Halo, aku ${label.toLowerCase()}!`, 2200), 700);
+    const id = setTimeout(() => say(kind === "bat" ? tr("Hoaam...") : tr("Halo, aku {name}!", { name: tr(label).toLowerCase() }), 2200), 700);
     return () => clearTimeout(id);
   });
 
@@ -379,8 +393,8 @@
     class="hit"
     role="button"
     tabindex="-1"
-    aria-label="Maskot poni"
-    title="Klik untuk menyapa, seret untuk menarik, klik kanan untuk ganti tokoh"
+    aria-label={tr("Maskot poni")}
+    title={tr("Klik untuk menyapa, seret untuk menarik, klik kanan untuk ganti tokoh")}
     style:left="{-spec.hw}px"
     style:top="{spec.body + (kind === 'spider' || kind === 'ghost' ? rig.L * K : 0) - spec.hh}px"
     style:width="{spec.hw * 2}px"

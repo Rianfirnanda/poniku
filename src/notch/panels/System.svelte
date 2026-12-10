@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, locale } from "../../lib/i18n.svelte";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import Power from "@lucide/svelte/icons/power";
@@ -39,10 +40,10 @@
     };
   });
 
-  const gb = (b: number) => (b / 1024 ** 3).toLocaleString("id-ID", { maximumFractionDigits: b >= 100 * 1024 ** 3 ? 0 : 1 });
+  const gb = (b: number) => (b / 1024 ** 3).toLocaleString(locale(), { maximumFractionDigits: b >= 100 * 1024 ** 3 ? 0 : 1 });
   function speed(bps: number) {
     const bits = bps * 8;
-    if (bits >= 1e6) return `${(bits / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 })} Mbps`;
+    if (bits >= 1e6) return `${(bits / 1e6).toLocaleString(locale(), { maximumFractionDigits: 1 })} Mbps`;
     if (bits >= 1e3) return `${Math.round(bits / 1e3)} kbps`;
     return `${Math.round(bits)} bps`;
   }
@@ -50,7 +51,7 @@
     const d = Math.floor(sec / 86400);
     const h = Math.floor((sec % 86400) / 3600);
     const m = Math.floor((sec % 3600) / 60);
-    return d ? `${d} hari ${h} jam` : h ? `${h} jam ${m} menit` : `${m} menit`;
+    return d ? tr("{d} hari {h} jam", { d, h }) : h ? tr("{h} jam {m} menit", { h, m }) : tr("{m} menit", { m });
   }
 
   const gauges = $derived(
@@ -69,7 +70,7 @@
             key: "disk",
             label: "Disk C:",
             pct: s.diskTotal ? (s.diskUsed / s.diskTotal) * 100 : 0,
-            detail: `${gb(s.diskTotal - s.diskUsed)} GB bebas`,
+            detail: tr("{n} GB bebas", { n: gb(s.diskTotal - s.diskUsed) }),
             a: "#30d158",
             b: "#40c8e0",
           },
@@ -114,11 +115,11 @@
           </svg>
           <span class="pct tnum">{Math.round(g.pct)}<small>%</small></span>
         </div>
-        <span class="glabel">{g.label}</span>
-        <span class="gdetail tnum">{g.detail}</span>
+        <span class="glabel">{tr(g.label)}</span>
+        <span class="gdetail tnum">{tr(g.detail)}</span>
       </div>
     {:else}
-      <div class="loading">Membaca kondisi laptop...</div>
+      <div class="loading">{tr("Membaca kondisi laptop...")}</div>
     {/each}
   </div>
 
@@ -127,7 +128,7 @@
       <div class="rates">
         <span class="rate d"><ArrowDown size={12} strokeWidth={2.6} /><b class="tnum">{speed(s.netDown)}</b></span>
         <span class="rate u"><ArrowUp size={12} strokeWidth={2.6} /><b class="tnum">{speed(s.netUp)}</b></span>
-        <span class="up"><Power size={11} strokeWidth={2.4} />Menyala {uptime(s.uptimeS)}</span>
+        <span class="up"><Power size={11} strokeWidth={2.4} />{tr("Menyala")} {uptime(s.uptimeS)}</span>
       </div>
       <svg class="chart" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
         <defs>
@@ -164,7 +165,7 @@
     align-items: center;
     padding: 8px 4px 7px;
     border-radius: 16px;
-    background: linear-gradient(160deg, color-mix(in srgb, var(--a) 16%, transparent), rgba(255, 255, 255, 0.03));
+    background: linear-gradient(160deg, color-mix(in srgb, var(--a) 16%, transparent), rgb(var(--ink) / 0.03));
     box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--a) 30%, transparent);
   }
   .ring {
@@ -177,7 +178,7 @@
   }
   .track {
     fill: none;
-    stroke: rgba(255, 255, 255, 0.08);
+    stroke: rgb(var(--ink) / 0.08);
     stroke-width: 7;
   }
   .prog {
@@ -194,35 +195,35 @@
     place-items: center;
     font-size: 16px;
     font-weight: 750;
-    color: #fff;
+    color: rgb(var(--ink));
   }
   .pct small {
     font-size: 10px;
     font-weight: 600;
-    color: rgba(255, 255, 255, 0.55);
+    color: rgb(var(--ink) / 0.55);
   }
   .glabel {
     margin-top: 3px;
     font-size: 12px;
     font-weight: 650;
-    color: #fff;
+    color: rgb(var(--ink));
   }
   .gdetail {
     font-size: 10.5px;
-    color: rgba(255, 255, 255, 0.5);
+    color: rgb(var(--ink) / 0.5);
   }
   .loading {
     grid-column: 1 / -1;
     padding: 30px 0;
     text-align: center;
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.45);
+    color: rgb(var(--ink) / 0.45);
   }
   .net {
     position: relative;
     padding: 7px 12px 0;
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.05);
+    background: rgb(var(--ink) / 0.05);
     overflow: hidden;
   }
   .rates {
@@ -238,7 +239,7 @@
   }
   .rate b {
     font-weight: 650;
-    color: #fff;
+    color: rgb(var(--ink));
   }
   .rate.d {
     color: #40c8e0;
@@ -252,7 +253,7 @@
     align-items: center;
     gap: 5px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.45);
+    color: rgb(var(--ink) / 0.45);
   }
   .chart {
     display: block;

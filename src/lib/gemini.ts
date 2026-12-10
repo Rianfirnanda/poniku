@@ -1,5 +1,6 @@
+import { tr } from "./i18n.svelte";
 import { invoke } from "./api";
-import { languageLabel } from "./settings";
+import { languageLabel, type Settings } from "./settings";
 
 export interface Turn {
   role: "user" | "model";
@@ -13,7 +14,7 @@ interface GenResponse {
 
 export class AiError extends Error {
   constructor(
-    public code: "NO_KEY" | "KEY_INVALID" | "RATE_LIMIT" | "MODEL_NOT_FOUND" | "BLOCKED" | "EMPTY" | "OTHER",
+    public code: "NO_KEY" | "KEY_INVALID" | "RATE_LIMIT" | "MODEL_NOT_FOUND" | "BLOCKED" | "EMPTY" | "CLI_MISSING" | "TIMEOUT" | "OTHER",
     message: string,
   ) {
     super(message);
@@ -26,13 +27,44 @@ const MESSAGES: Record<string, string> = {
   RATE_LIMIT: "Batas pemakaian gratis Gemini sedang penuh. Coba lagi sebentar lagi.",
   MODEL_NOT_FOUND: "Model AI tidak ditemukan.",
   BLOCKED: "Pertanyaan ini ditolak oleh filter keamanan Gemini.",
-  EMPTY: "Gemini tidak memberi jawaban. Coba ulangi.",
+  EMPTY: "AI tidak memberi jawaban. Coba ulangi.",
+  TIMEOUT: "AI terlalu lama menjawab. Coba lagi.",
 };
+
+export const PROVIDER_LABEL = { gemini: "Gemini", claude: "Claude Code", codex: "Codex" } as const;
+
+/** Jalankan Claude Code atau Codex di laptop dengan langganan milik pengguna. */
+async function cli(s: Settings, system: string, prompt: string): Promise<string> {
+  const provider = s.aiProvider as "claude" | "codex";
+  const model = provider === "claude" ? s.claudeModel : s.codexModel;
+  try {
+    return await invoke<string>("ai_cli_ask", { provider, model, system, prompt });
+  } catch (e) {
+    const msg = String(e instanceof Error ? e.message : e);
+    if (msg.startsWith("CLI_MISSING")) {
+      throw new AiError("CLI_MISSING", tr("{name} belum terpasang di laptop ini.", { name: PROVIDER_LABEL[provider] }));
+    }
+    if (msg === "TIMEOUT") throw new AiError("TIMEOUT", tr(MESSAGES.TIMEOUT));
+    if (msg === "EMPTY") throw new AiError("EMPTY", tr(MESSAGES.EMPTY));
+    throw new AiError("OTHER", `${PROVIDER_LABEL[provider]}: ${tr(msg)}`);
+  }
+}
+
+/** Hentikan jawaban dari Claude Code atau Codex yang sedang berjalan. */
+export function cancelCli() {
+  invoke("ai_cli_cancel").catch(() => {});
+}
+
+function transcript(history: Turn[], question: string) {
+  if (!history.length) return question;
+  const lines = history.slice(-8).map((t) => `${t.role === "user" ? "Pengguna" : "Asisten"}: ${t.text}`);
+  return `Percakapan sebelumnya:\n${lines.join("\n\n")}\n\nPertanyaan baru dari pengguna:\n${question}`;
+}
 
 function toError(e: unknown): AiError {
   const s = String(e instanceof Error ? e.message : e);
   for (const code of ["NO_KEY", "KEY_INVALID", "RATE_LIMIT", "MODEL_NOT_FOUND"] as const) {
-    if (s.startsWith(code)) return new AiError(code, MESSAGES[code]);
+    if (s.startsWith(code)) return new AiError(code, tr(MESSAGES[code]));
   }
   return new AiError("OTHER", s);
 }
@@ -64,7 +96,7 @@ async function generate(model: string, body: unknown): Promise<string> {
       .trim();
     if (!text) {
       if (r.candidates?.[0]?.finishReason === "SAFETY") throw new AiError("BLOCKED", MESSAGES.BLOCKED);
-      throw new AiError("EMPTY", MESSAGES.EMPTY);
+      throw new AiError("EMPTY", tr(MESSAGES.EMPTY));
     }
     return text;
   };
@@ -91,26 +123,27 @@ export function resetModel() {
   resolvedModel = null;
 }
 
-export async function ask(history: Turn[], question: string, model: string, language: string): Promise<string> {
+function askSystem(language: string) {
   const now = new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeStyle: "short" }).format(new Date());
+  return (
+    `Kamu adalah asisten singkat di dalam aplikasi Poniku. Jawab dalam ${language} kecuali pengguna memakai bahasa lain. ` +
+    `Jawaban harus ringkas, jelas, dan langsung ke inti (umumnya di bawah 120 kata). Boleh memakai daftar poin. ` +
+    `Jangan memakai emoji. Jangan menjalankan perintah atau membaca berkas. Waktu sekarang: ${now}.`
+  );
+}
+
+export async function ask(history: Turn[], question: string, s: Settings): Promise<string> {
+  const system = askSystem(s.aiLanguage);
+  if (s.aiProvider !== "gemini") return cli(s, system, transcript(history, question));
   const body = {
-    systemInstruction: {
-      parts: [
-        {
-          text:
-            `Kamu adalah asisten singkat di dalam aplikasi Poniku. Jawab dalam ${language} kecuali pengguna memakai bahasa lain. ` +
-            `Jawaban harus ringkas, jelas, dan langsung ke inti (umumnya di bawah 120 kata). Boleh memakai daftar poin. ` +
-            `Jangan memakai emoji. Waktu sekarang: ${now}.`,
-        },
-      ],
-    },
+    systemInstruction: { parts: [{ text: system }] },
     contents: [...history.slice(-8), { role: "user", text: question }].map((t) => ({
       role: t.role,
       parts: [{ text: t.text }],
     })),
     generationConfig: { temperature: 0.6, maxOutputTokens: 4096 },
   };
-  return generate(model, body);
+  return generate(s.aiModel, body);
 }
 
 export interface Translation {
@@ -118,29 +151,34 @@ export interface Translation {
   text: string;
 }
 
-export async function translate(text: string, target: string, model: string): Promise<Translation> {
-  const targetName = languageLabel(target);
-  const body = {
-    systemInstruction: {
-      parts: [
-        {
-          text:
-            "Kamu penerjemah profesional. Deteksi bahasa sumber, lalu terjemahkan dengan natural dan setia pada makna. " +
-            `Bahasa tujuan: ${targetName}. Jika teks sudah dalam bahasa ${targetName}, terjemahkan ke bahasa Inggris. ` +
-            'Balas HANYA JSON: {"source": "<nama bahasa sumber dalam bahasa Indonesia>", "text": "<hasil terjemahan>"}.',
-        },
-      ],
-    },
-    contents: [{ role: "user", parts: [{ text }] }],
-    generationConfig: { temperature: 0.2, responseMimeType: "application/json", maxOutputTokens: 8192 },
-  };
-  const raw = await generate(model, body);
+function parseTranslation(raw: string): Translation {
   try {
-    const j = JSON.parse(raw.replace(/^```(?:json)?|```$/g, "").trim()) as Partial<Translation>;
+    const m = raw.match(/\{[\s\S]*\}/);
+    const j = JSON.parse((m ? m[0] : raw).replace(/^```(?:json)?|```$/g, "").trim()) as Partial<Translation>;
     return { source: String(j.source ?? ""), text: String(j.text ?? "").trim() || raw };
   } catch {
     return { source: "", text: raw };
   }
+}
+
+export async function translate(text: string, target: string, s: Settings): Promise<Translation> {
+  const targetName = languageLabel(target);
+  const system =
+    "Kamu penerjemah profesional. Deteksi bahasa sumber, lalu terjemahkan dengan natural dan setia pada makna. " +
+    `Bahasa tujuan: ${targetName}. Jika teks sudah dalam bahasa ${targetName}, terjemahkan ke bahasa Inggris. ` +
+    'Balas HANYA JSON: {"source": "<nama bahasa sumber dalam bahasa Indonesia>", "text": "<hasil terjemahan>"}.';
+  if (s.aiProvider !== "gemini") return parseTranslation(await cli(s, system, `Teks yang diterjemahkan:\n${text}`));
+  const body = {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts: [{ text }] }],
+    generationConfig: { temperature: 0.2, responseMimeType: "application/json", maxOutputTokens: 8192 },
+  };
+  return parseTranslation(await generate(s.aiModel, body));
+}
+
+/** Uji Claude Code atau Codex dengan pertanyaan kecil. */
+export async function testCli(s: Settings): Promise<string> {
+  return cli(s, "Balas sangat singkat.", "Balas dengan satu kata: siap");
 }
 
 export async function testKey(model: string): Promise<string> {

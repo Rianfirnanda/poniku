@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n.svelte";
 import { addDays, computeTimes, dateInZone, nextPrayer, OBLIGATORY, PRAYER_NAMES, type DayTimes } from "../lib/prayer";
 import { store, showToast } from "./state.svelte";
 import { chime } from "../lib/sound";
@@ -38,7 +39,7 @@ export function checkPrayerReminder() {
     const t = today[k];
     if (Number.isFinite(t) && t > from && t <= now) {
       if (store.settings.chime) chime("soft");
-      showToast({ icon: "moon", title: `Waktunya ${PRAYER_NAMES[k]}`, body: store.settings.place.name, tone: "accent" }, 12_000);
+      showToast({ icon: "moon", title: tr("Waktunya {name}", { name: tr(PRAYER_NAMES[k]) }), body: store.settings.place.name, tone: "accent" }, 12_000);
     }
   }
 }

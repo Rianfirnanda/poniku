@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, locale } from "../../lib/i18n.svelte";
   import { onMount, untrack } from "svelte";
   import MapPin from "@lucide/svelte/icons/map-pin";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
@@ -31,7 +32,12 @@
     return () => clearInterval(t);
   });
 
-  const WD = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+  // Nama hari singkat mulai Senin (1 Januari 2024 jatuh pada Senin), mengikuti bahasa.
+  const WD = $derived(
+    Array.from({ length: 7 }, (_, i) =>
+      new Intl.DateTimeFormat(locale(), { weekday: "short" }).format(new Date(2024, 0, 1 + i)).replace(".", "").slice(0, 3),
+    ),
+  );
   const week = $derived.by(() => {
     const today = new Date(store.now);
     const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
@@ -39,38 +45,38 @@
   });
   const todayKey = $derived(dayKey(new Date(store.now)));
   const byDay = $derived(groupByDay(calState.events));
-  const monthLabel = $derived(new Intl.DateTimeFormat("id-ID", { month: "short" }).format(store.now));
+  const monthLabel = $derived(new Intl.DateTimeFormat(locale(), { month: "short" }).format(store.now));
 
   const nextEvent = $derived(calState.events.filter((e) => e.end > store.now).sort((a, b) => a.start - b.start)[0]);
   const left = $derived(store.todos.filter((t) => !t.done).length);
-  const timeFmt = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false });
-  const dayFmt = new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric" });
+  const timeFmt = new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", hour12: false });
+  const dayFmt = new Intl.DateTimeFormat(locale(), { weekday: "short", day: "numeric" });
 
   function eventWhen(start: number, allDay: boolean) {
     const d = new Date(start);
     const k = dayKey(d);
     const prefix = k === todayKey ? "" : dayFmt.format(d) + " · ";
-    return prefix + (allDay ? "Sepanjang hari" : timeFmt.format(d));
+    return prefix + (allDay ? tr("Sepanjang hari") : timeFmt.format(d));
   }
 </script>
 
 <div class="widgets">
-  <button class="card sky" onclick={() => (store.panel = "prayer")} title="Buka Sholat">
+  <button class="card sky" onclick={() => (store.panel = "prayer")} title={tr("Buka Sholat")}>
     <div class="sky-top">
       <span class="place"><MapPin size={10} strokeWidth={2.6} />{s.place.name}</span>
       {#if weather}<WeatherIcon icon={weather.icon} size={18} />{/if}
     </div>
     <div class="temp tnum">{weather ? formatTemp(weather.temp, s.tempUnit) : "--"}</div>
-    <div class="wlabel">{weather?.label ?? (weatherState.error ? "Cuaca tidak tersedia" : "Memuat cuaca")}</div>
+    <div class="wlabel">{(weather ? tr(weather.label) : null) ?? (weatherState.error ? tr("Cuaca tidak tersedia") : tr("Memuat cuaca"))}</div>
     <div class="pray">
-      <div class="pname">{PRAYER_NAMES[info.next.key]} <b class="tnum">{formatClock(info.next.at, s.place.tz)}</b></div>
+      <div class="pname">{tr(PRAYER_NAMES[info.next.key])} <b class="tnum">{formatClock(info.next.at, s.place.tz)}</b></div>
       <div class="pcount">{formatCountdown(info.next.at - store.now)}</div>
     </div>
   </button>
 
-  <button class="card week" onclick={() => (store.panel = "calendar")} title="Buka Kalender">
+  <button class="card week" onclick={() => (store.panel = "calendar")} title={tr("Buka Kalender")}>
     <div class="whead">
-      <span>Minggu ini</span>
+      <span>{tr("Minggu ini")}</span>
       <span class="mon">{monthLabel}</span>
     </div>
     <div class="days">
@@ -94,7 +100,7 @@
       <div class="line">
         <CircleCheck size={13} strokeWidth={2.2} />
         <span class="ltext">
-          {#if store.todos.length === 0}Belum ada tugas hari ini{:else if left === 0}Semua tugas selesai{:else}{left} tugas belum selesai{/if}
+          {#if store.todos.length === 0}{tr("Belum ada tugas hari ini")}{:else if left === 0}{tr("Semua tugas selesai")}{:else}{left} {tr("tugas belum selesai")}{/if}
         </span>
       </div>
     </div>
@@ -117,7 +123,7 @@
     height: 132px;
     padding: 12px 14px;
     border-radius: 18px;
-    color: #fff;
+    color: rgb(var(--ink));
     transition: transform 0.35s var(--spring), filter 0.2s;
   }
   .card:hover {
@@ -128,6 +134,7 @@
   }
 
   .sky {
+    color: #fff;
     background:
       radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.22), transparent 55%),
       linear-gradient(160deg, #3d8bff 0%, #1f5fe0 55%, #1846b5 100%);
@@ -184,8 +191,8 @@
   .week {
     background:
       radial-gradient(100% 80% at 100% 0%, rgba(255, 55, 95, 0.2), transparent 60%),
-      rgba(255, 255, 255, 0.07);
-    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+      rgb(var(--ink) / 0.07);
+    box-shadow: inset 0 0 0 0.5px rgb(var(--ink) / 0.08);
   }
   .whead {
     display: flex;
@@ -194,7 +201,7 @@
     font-weight: 650;
     letter-spacing: 0.02em;
     text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.5);
+    color: rgb(var(--ink) / 0.5);
   }
   .mon {
     color: var(--red);
@@ -213,7 +220,7 @@
   .wd {
     font-size: 9.5px;
     font-weight: 600;
-    color: rgba(255, 255, 255, 0.42);
+    color: rgb(var(--ink) / 0.42);
   }
   .num {
     display: grid;
@@ -225,14 +232,14 @@
     font-weight: 600;
   }
   .day.past .num {
-    color: rgba(255, 255, 255, 0.4);
+    color: rgb(var(--ink) / 0.4);
   }
   .day.today .num {
     background: var(--accent);
     color: var(--accent-ink);
   }
   .day.today .wd {
-    color: #fff;
+    color: rgb(var(--ink));
   }
   .dot {
     width: 4px;
@@ -240,7 +247,7 @@
     border-radius: 50%;
   }
   .dot.on {
-    background: rgba(255, 255, 255, 0.55);
+    background: rgb(var(--ink) / 0.55);
   }
   .lines {
     margin-top: auto;
@@ -254,11 +261,11 @@
     gap: 7px;
     min-width: 0;
     font-size: 11.5px;
-    color: rgba(255, 255, 255, 0.85);
+    color: rgb(var(--ink) / 0.85);
   }
   .line :global(svg) {
     flex: none;
-    color: rgba(255, 255, 255, 0.5);
+    color: rgb(var(--ink) / 0.5);
   }
   .ltext {
     flex: 1;
@@ -270,6 +277,6 @@
   .lmeta {
     flex: none;
     font-size: 10.5px;
-    color: rgba(255, 255, 255, 0.5);
+    color: rgb(var(--ink) / 0.5);
   }
 </style>

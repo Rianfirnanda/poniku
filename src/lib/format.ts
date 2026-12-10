@@ -1,3 +1,4 @@
+import { locale } from "./i18n.svelte";
 export function mmss(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600);
@@ -7,11 +8,11 @@ export function mmss(ms: number) {
 }
 
 export function clock(d = new Date()) {
-  return new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  return new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
 }
 
 export function longDate(d = new Date()) {
-  return new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long" }).format(d);
+  return new Intl.DateTimeFormat(locale(), { weekday: "long", day: "numeric", month: "long" }).format(d);
 }
 
 export function todayKey(d = new Date()) {

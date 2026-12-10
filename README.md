@@ -20,6 +20,26 @@ Tema bawaannya adalah sepasang mata kecil di dalam poni. Mata ini berkedip, meli
 
 ![Mata di poni: biasa, senang, mengedip, berbinar](docs/mata.png)
 
+### Ekspresi dan emosi
+
+Poni punya perasaan. Mata dan tokohnya berubah mengikuti apa yang terjadi:
+- **Senang** saat charger dicolok atau AI selesai menjawab.
+- **Kaget** saat baterai turun di bawah 20%, lalu **sedih** selama baterai masih lemah dan belum diisi.
+- **Marah** dengan alis turun bila poni dicolek lima kali beruntun, lalu **pusing** dengan mata berputar bila terus dicolek atau tokohnya dilempar terlalu keras.
+- **Bingung** saat AI gagal menjawab, **bosan** bila mouse tidak bergerak beberapa menit, dan **mengantuk** lewat jam 11 malam.
+
+Bentuk mata bisa diganti di Pengaturan > Tampilan > Bentuk mata: Kapsul, Bulat, Anime (berkilau, mengikuti warna aksen), Titik, atau Garis. Semua ekspresi tetap berlaku di setiap bentuk.
+
+![Bentuk mata dan ekspresi: bulat, anime, marah, pusing, sedih, bingung, titik, garis](docs/ekspresi.png)
+
+### Mode terang, bahasa, dan huruf
+
+- **Mode terang dan gelap.** Pilih Gelap, Terang, atau Ikuti Windows. Poni yang tertutup tetap hitam agar menyatu dengan tepi layar, dan berubah terang saat dibuka.
+- **Bahasa Indonesia atau English.** Seluruh tampilan poni dan Pengaturan ikut berganti, termasuk nama hari, bulan, dan waktu sholat.
+- **Pilihan huruf.** Inter, Segoe UI, Nunito (bulat), Space Grotesk, Georgia, atau Cascadia Mono.
+
+![Mode terang dalam bahasa Inggris](docs/mode-terang.png)
+
 ![Poni saat lagu diputar](docs/poni-lirik.png)
 
 ![Musik dan lirik](docs/musik.png)
@@ -34,8 +54,8 @@ Buka halaman [Releases](https://github.com/Rianfirnanda/poniku/releases/latest),
 
 | Berkas | Untuk |
 | --- | --- |
-| `Poniku_1.3.0_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
-| `Poniku_1.3.0_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
+| `Poniku_1.4.0_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
+| `Poniku_1.4.0_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
 
 Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah ada di Windows 11. Di Windows 10, pemasang akan mengunduhnya sendiri bila belum ada.
 
@@ -49,7 +69,7 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 
 ![Widget](docs/widget.png)
 
-**Tanya AI dan terjemahan.** Muncul sebagai kapsul melayang di bawah poni. Ditenagai Google Gemini, memakai kunci API milik Anda sendiri (gratis). Jawaban berformat rapi dan percakapan bisa dilanjutkan. Mode Terjemah mendukung 20 bahasa.
+**Tanya AI dan terjemahan.** Muncul sebagai kapsul melayang di bawah poni. Pilih otaknya sendiri: Google Gemini dengan kunci API gratis, atau langganan AI yang sudah terpasang di laptop, yaitu Claude Code atau Codex. Jawaban berformat rapi, percakapan bisa dilanjutkan, dan jawaban yang lama bisa dihentikan dengan tombol Stop. Mode Terjemah mendukung 20 bahasa.
 
 **Kalkulator dan kurs.** Ketik `25*4+10`, `12% dari 350000`, atau `100 usd ke idr`. Hasilnya langsung muncul saat Anda mengetik, tanpa kunci AI.
 
@@ -86,7 +106,7 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 - Shelf: seret berkas ke poni untuk disimpan sementara. Klik untuk membuka, atau tampilkan di foldernya.
 - Teks dari layar (OCR): pilih area di layar, teksnya langsung tersalin. Dibaca oleh Windows, tanpa internet.
 
-**Lainnya.** Tiga tema (macOS, Hitam, dan Warna sampul yang mengikuti warna album), delapan warna aksen, enam tema tokoh (atau poni polos), halaman yang bisa disembunyikan, sembunyi otomatis saat aplikasi layar penuh, ikon di system tray, dan berjalan otomatis saat Windows menyala.
+**Lainnya.** Mode terang dan gelap, bahasa Indonesia atau Inggris, enam pilihan huruf, lima bentuk mata, tiga tema (macOS, Hitam, dan Warna sampul yang mengikuti warna album), delapan warna aksen, enam tema tokoh (atau poni polos), halaman yang bisa disembunyikan, sembunyi otomatis saat aplikasi layar penuh, ikon di system tray, dan berjalan otomatis saat Windows menyala.
 
 ![Pengaturan](docs/pengaturan.png)
 
@@ -112,6 +132,18 @@ Bila sebuah kombinasi sudah dipakai aplikasi lain, Poniku otomatis memakai cadan
 
 Kunci disimpan terenkripsi dengan Windows DPAPI, sehingga hanya bisa dibuka oleh akun Windows Anda.
 
+## Memakai Claude Code atau Codex
+
+Bila Anda sudah berlangganan Claude atau ChatGPT dan programnya terpasang di laptop, Poniku bisa memakainya tanpa kunci API.
+
+1. Pasang dan masuk ke salah satunya lewat terminal:
+   - Claude Code: `npm install -g @anthropic-ai/claude-code`, lalu jalankan `claude` dan masuk dengan akun Claude (butuh langganan Pro atau Max yang aktif).
+   - Codex: `npm install -g @openai/codex`, lalu jalankan `codex` dan masuk dengan akun ChatGPT.
+2. Buka Pengaturan Poniku > Tanya AI, lalu pilih kartu **Claude Code** atau **Codex**. Poniku mencari programnya sendiri dan menampilkan versinya.
+3. Klik **Uji** untuk memastikan semuanya tersambung. Model bisa dipilih atau dikosongkan untuk memakai bawaan akun Anda.
+
+Setiap pertanyaan dihitung ke kuota langganan Anda. Bila kuota habis atau tagihan belum dibayar, pesan dari penyedia ditampilkan apa adanya. Poniku menjalankan program itu di folder kosong miliknya sendiri. Claude Code dijalankan dengan semua alatnya dimatikan, sehingga tidak bisa membuka berkas atau menjalankan perintah. Codex dijalankan dalam mode hanya-baca, sehingga tidak bisa mengubah berkas di laptop.
+
 ## Privasi
 
 Poniku tidak memakai akun, tidak mengirim data pemakaian, dan tidak memasang pelacak. Semua data (tugas, pengaturan, isi Shelf) tersimpan di `%APPDATA%\com.poniku.app`. Koneksi keluar hanya ke layanan berikut, dan hanya saat fiturnya dipakai:
@@ -123,6 +155,7 @@ Poniku tidak memakai akun, tidak mengirim data pemakaian, dan tidak memasang pel
 | [Open-Meteo](https://open-meteo.com) | Pencarian nama kota |
 | [ExchangeRate-API](https://www.exchangerate-api.com), [Frankfurter](https://frankfurter.dev) | Kurs mata uang |
 | [Google Gemini](https://ai.google.dev) | Tanya AI dan terjemahan, dengan kunci Anda |
+| Claude Code atau Codex | Tanya AI dan terjemahan, lewat akun yang masuk di program itu (bila dipilih) |
 | Alamat iCal Anda | Kalender |
 
 Gambar dari Cermin tidak pernah dikirim ke mana pun. Kamera hanya menyala selama halaman Cermin terbuka, dan foto hanya tersimpan bila Anda menekan tombol foto.
@@ -139,7 +172,7 @@ npm test               # uji logika (waktu sholat, kalkulator, lirik, dll.)
 npm run check          # pemeriksaan tipe
 ```
 
-Dibuat dengan [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev), dan Rust. Ikon dari [Lucide](https://lucide.dev), huruf [Inter](https://rsms.me/inter/).
+Dibuat dengan [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev), dan Rust. Ikon dari [Lucide](https://lucide.dev), huruf [Inter](https://rsms.me/inter/), [Nunito](https://fonts.google.com/specimen/Nunito), dan [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk).
 
 ## Lisensi
 

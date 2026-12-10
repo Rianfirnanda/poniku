@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../lib/i18n.svelte";
   import { onMount } from "svelte";
   import MusicIcon from "@lucide/svelte/icons/music";
   import Sparkles from "@lucide/svelte/icons/sparkles";
@@ -52,7 +53,7 @@
       onclick={() => (store.panel = t.id)}
     >
       <t.icon size={13} strokeWidth={2.1} />
-      <span>{t.label}</span>
+      <span>{tr(t.label)}</span>
     </button>
   {/each}
 </div>
@@ -72,10 +73,10 @@
     bottom: 2px;
     left: 0;
     border-radius: 7px;
-    background: rgba(255, 255, 255, 0.13);
+    background: rgb(var(--ink) / 0.13);
     box-shadow:
       0 1px 2px rgba(0, 0, 0, 0.3),
-      inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+      inset 0 0.5px 0 rgb(var(--ink) / 0.12);
     transition:
       transform 0.42s var(--spring),
       width 0.42s var(--spring);

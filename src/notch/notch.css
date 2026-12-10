@@ -27,6 +27,9 @@ body.notch-body {
   --surface-bg: linear-gradient(180deg, #000 0px, #000 46px, rgb(22 22 24) 300px, rgb(28 28 30) 100%);
   --surface-edge: rgba(255, 255, 255, 0.07);
   --field: rgba(255, 255, 255, 0.055);
+  /* Warna tinta dasar (RGB) untuk teks dan garis tipis; berubah di mode terang. */
+  --ink: 255 255 255;
+  --body: #000;
 }
 
 .notch-root[data-theme="black"] {
@@ -42,6 +45,23 @@ body.notch-body {
   --surface-bg: linear-gradient(180deg, #000 0px, #000 40px, rgb(14 14 17) 220px);
   --surface-edge: rgba(255, 255, 255, 0.08);
   --accent: var(--art-1);
+}
+
+/* Mode terang: badan poni putih susu saat terbuka, tetap hitam saat tertutup agar menyatu dengan tepi layar. */
+.notch-root[data-mode="light"] {
+  --ink: 22 22 24;
+  --text: #1d1d1f;
+  --text-2: rgba(60, 60, 67, 0.7);
+  --text-3: rgba(60, 60, 67, 0.45);
+  --fill: rgba(120, 120, 128, 0.2);
+  --fill-2: rgba(120, 120, 128, 0.13);
+  --fill-3: rgba(120, 120, 128, 0.08);
+  --hair: rgba(0, 0, 0, 0.08);
+  --surface: #f4f4f7;
+  --surface-bg: #f4f4f7;
+  --surface-edge: rgba(0, 0, 0, 0.08);
+  --field: rgba(0, 0, 0, 0.05);
+  --body: #f4f4f7;
 }
 
 .notch-root.reduce-motion * {

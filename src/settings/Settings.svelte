@@ -33,12 +33,42 @@
   import { METHODS } from "../lib/prayer";
   import { searchPlaces } from "../lib/geocode";
   import { loadIcs, parseIcs } from "../lib/calendar";
-  import { testKey, toError, resetModel } from "../lib/gemini";
+  import { testKey, testCli, toError, resetModel } from "../lib/gemini";
+  import type { AiProvider } from "../lib/settings";
+
+  const PROVIDERS: { id: AiProvider; label: string; sub: string }[] = [
+    { id: "gemini", label: "Gemini", sub: "Kunci gratis dari Google" },
+    { id: "claude", label: "Claude Code", sub: "Langganan Claude di laptop" },
+    { id: "codex", label: "Codex", sub: "Langganan ChatGPT di laptop" },
+  ];
+  type CliInfo = { provider: string; path: string | null; version: string | null };
+  let cliInfo = $state<CliInfo[]>([]);
+  let cliChecked = $state(false);
+  let cliTest = $state<{ state: "idle" | "testing" | "ok" | "error"; msg: string }>({ state: "idle", msg: "" });
+  async function checkCli() {
+    cliChecked = false;
+    cliInfo = await invoke<CliInfo[]>("ai_cli_status").catch(() => []);
+    cliChecked = true;
+  }
+  async function runCliTest() {
+    cliTest = { state: "testing", msg: "" };
+    try {
+      const r = await testCli($state.snapshot(s) as Settings);
+      cliTest = { state: "ok", msg: tr("Tersambung. Jawaban: {text}", { text: r.slice(0, 60) }) };
+    } catch (e) {
+      cliTest = { state: "error", msg: toError(e).message };
+    }
+  }
   import iconUrl from "../assets/icon.svg";
   import Toggle from "./Toggle.svelte";
   import Row from "./Row.svelte";
   import Stepper from "./Stepper.svelte";
   import MascotPreview from "./MascotPreview.svelte";
+  import EyePreview from "./EyePreview.svelte";
+  import { applyFont, isLight } from "../lib/appearance.svelte";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { tr, setLang } from "../lib/i18n.svelte";
+  import { FONTS, EYE_STYLES, type FontId, type Appearance } from "../lib/settings";
   import { PAGES } from "../notch/pages";
 
   type Section = "general" | "look" | "ai" | "prayer" | "calendar" | "focus" | "keys" | "about";
@@ -61,6 +91,21 @@
   let hotkeys = $state<HotkeyInfo[]>([]);
 
   const accentColor = $derived(ACCENTS[s.accent].color);
+  const MODES: [Appearance, string][] = [
+    ["dark", "Gelap"],
+    ["light", "Terang"],
+    ["system", "Ikuti Windows"],
+  ];
+  $effect(() => {
+    if (!loaded) return;
+    applyFont(s.font);
+    setLang(s.language);
+    document.title = tr("Pengaturan Poniku");
+    getCurrentWindow()
+      .setTitle(tr("Pengaturan Poniku"))
+      .catch(() => {});
+    document.documentElement.dataset.mode = isLight(s.appearance) ? "light" : "dark";
+  });
 
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   function togglePage(id: string, on: boolean) {
@@ -98,6 +143,7 @@
       });
       requestAnimationFrame(() => invoke("show_window").catch(() => {}));
       refreshKey();
+      checkCli();
     })();
     return () => {
       off?.();
@@ -170,7 +216,7 @@
     keyTest = { state: "testing", msg: "" };
     try {
       await testKey(s.aiModel);
-      keyTest = { state: "ok", msg: "Kunci berfungsi. Tanya AI siap dipakai." };
+      keyTest = { state: "ok", msg: tr("Kunci berfungsi. Tanya AI siap dipakai.") };
     } catch (e) {
       keyTest = { state: "fail", msg: toError(e).message };
     }
@@ -197,9 +243,9 @@
         const r = await searchPlaces(q);
         if (q !== placeQuery) return;
         placeResults = r;
-        if (!r.length) placeError = "Lokasi tidak ditemukan";
+        if (!r.length) placeError = tr("Lokasi tidak ditemukan");
       } catch {
-        placeError = "Gagal mencari. Periksa internet Anda.";
+        placeError = tr("Gagal mencari. Periksa internet Anda.");
       } finally {
         placeBusy = false;
       }
@@ -246,7 +292,7 @@
       const n = parseIcs(text, now, new Date(now.getTime() + 30 * 86_400_000)).length;
       s.icalUrl = url;
       save();
-      icalTest = { state: "ok", msg: `Terhubung. ${n} acara dalam 30 hari ke depan.` };
+      icalTest = { state: "ok", msg: tr("Terhubung. {n} acara dalam 30 hari ke depan.", { n }) };
     } catch (e) {
       icalTest = { state: "fail", msg: e instanceof Error ? e.message : String(e) };
     }
@@ -263,7 +309,7 @@
       {#each sections as x (x.id)}
         <button class:on={section === x.id} onclick={() => (section = x.id)}>
           <span class="ic" style:background={x.color}><x.icon size={13} strokeWidth={2.3} color="#fff" /></span>
-          {x.label}
+          {tr(x.label)}
         </button>
       {/each}
     </nav>
@@ -274,15 +320,31 @@
       {#key section}
         <div class="page" in:fade={{ duration: 160 }}>
           {#if section === "general"}
-            <h1>Umum</h1>
+            <h1>{tr("Umum")}</h1>
             <div class="group">
-              <Row label="Jalankan saat Windows menyala" sub="Poniku langsung siap setiap kali laptop dinyalakan.">
-                <Toggle label="Jalankan saat Windows menyala" bind:checked={autostart} onchange={setAutostart} />
+              <Row label="Bahasa · Language" sub={tr("Bahasa untuk poni dan jendela ini.")}>
+                <div class="seg">
+                  {#each [["id", "Indonesia"], ["en", "English"]] as [v, l] (v)}
+                    <button
+                      class:on={s.language === v}
+                      onclick={() => {
+                        s.language = v as "id" | "en";
+                        // Jawaban AI ikut bahasa baru bila masih memakai bahasa bawaan sebelumnya.
+                        if (v === "en" && s.aiLanguage === "Bahasa Indonesia") s.aiLanguage = "English";
+                        if (v === "id" && s.aiLanguage === "English") s.aiLanguage = "Bahasa Indonesia";
+                        save();
+                      }}>{l}</button
+                    >
+                  {/each}
+                </div>
               </Row>
-              <Row label="Sembunyikan saat layar penuh" sub="Poni tidak menutupi video, game, atau presentasi.">
-                <Toggle label="Sembunyikan saat layar penuh" checked={s.hideFullscreen} onchange={setHideFullscreen} />
+              <Row label={tr("Jalankan saat Windows menyala")} sub={tr("Poniku langsung siap setiap kali laptop dinyalakan.")}>
+                <Toggle label={tr("Jalankan saat Windows menyala")} bind:checked={autostart} onchange={setAutostart} />
               </Row>
-              <Row label="Buka saat kursor menyentuh">
+              <Row label={tr("Sembunyikan saat layar penuh")} sub={tr("Poni tidak menutupi video, game, atau presentasi.")}>
+                <Toggle label={tr("Sembunyikan saat layar penuh")} checked={s.hideFullscreen} onchange={setHideFullscreen} />
+              </Row>
+              <Row label={tr("Buka saat kursor menyentuh")}>
                 <div class="seg">
                   {#each delays as [v, l] (v)}
                     <button
@@ -290,30 +352,30 @@
                       onclick={() => {
                         s.hoverDelay = v;
                         save();
-                      }}>{l}</button
+                      }}>{tr(l)}</button
                     >
                   {/each}
                 </div>
               </Row>
             </div>
             <div class="group">
-              <Row label="Lirik di poni" sub="Saat lagu diputar, baris lirik berjalan di poni yang tertutup.">
-                <Toggle label="Lirik di poni" bind:checked={s.lyricsInNotch} onchange={save} />
+              <Row label={tr("Lirik di poni")} sub={tr("Saat lagu diputar, baris lirik berjalan di poni yang tertutup.")}>
+                <Toggle label={tr("Lirik di poni")} bind:checked={s.lyricsInNotch} onchange={save} />
               </Row>
               <Row
-                label="Riwayat clipboard"
-                sub="Menyimpan 25 teks terakhir yang Anda salin, hanya di memori. Isi dari pengelola kata sandi dilewati."
+                label={tr("Riwayat clipboard")}
+                sub={tr("Menyimpan 25 teks terakhir yang Anda salin, hanya di memori. Isi dari pengelola kata sandi dilewati.")}
               >
-                <Toggle label="Riwayat clipboard" checked={s.clipboardHistory} onchange={setClipboard} />
+                <Toggle label={tr("Riwayat clipboard")} checked={s.clipboardHistory} onchange={setClipboard} />
               </Row>
-              <Row label="Bunyi pengingat" sub="Lonceng lembut saat Pomodoro selesai dan masuk waktu sholat.">
-                <Toggle label="Bunyi pengingat" bind:checked={s.chime} onchange={save} />
+              <Row label={tr("Bunyi pengingat")} sub={tr("Lonceng lembut saat Pomodoro selesai dan masuk waktu sholat.")}>
+                <Toggle label={tr("Bunyi pengingat")} bind:checked={s.chime} onchange={save} />
               </Row>
             </div>
           {:else if section === "look"}
-            <h1>Tampilan</h1>
-            <h2 class="first">Tema poni</h2>
-            <p class="hint">Pilih tokoh yang tinggal di poni. Klik tokohnya untuk menyapa, seret untuk menariknya, klik kanan untuk ganti tokoh.</p>
+            <h1>{tr("Tampilan")}</h1>
+            <h2 class="first">{tr("Tema poni")}</h2>
+            <p class="hint">{tr("Pilih tokoh yang tinggal di poni. Klik tokohnya untuk menyapa, seret untuk menariknya, klik kanan untuk ganti tokoh.")}</p>
             <div class="mascots">
               {#each MASCOTS as m (m.id)}
                 <button
@@ -327,12 +389,62 @@
                   }}
                 >
                   <MascotPreview kind={m.id} active={s.mascot === m.id} />
-                  <div class="tlabel">{m.label}</div>
-                  <div class="tsub">{m.sub}</div>
+                  <div class="tlabel">{tr(m.label)}</div>
+                  <div class="tsub">{tr(m.sub)}</div>
                 </button>
               {/each}
             </div>
-            <h2>Gaya</h2>
+            {#if s.mascot === "eyes"}
+              <div class="group">
+                <Row label={tr("Bentuk mata")} sub={tr("Mata tetap berkedip, melirik, dan berekspresi di semua bentuk.")}>
+                  <div class="eyestyles">
+                    {#each EYE_STYLES as e (e.id)}
+                      <button
+                        class="eyestyle"
+                        class:on={s.eyeStyle === e.id}
+                        aria-pressed={s.eyeStyle === e.id}
+                        title={tr(e.label)}
+                        onclick={() => {
+                          s.eyeStyle = e.id;
+                          save();
+                        }}
+                      >
+                        <EyePreview kind={e.id} />
+                        <span>{tr(e.label)}</span>
+                      </button>
+                    {/each}
+                  </div>
+                </Row>
+              </div>
+            {/if}
+            <h2>{tr("Gaya")}</h2>
+            <div class="group">
+              <Row label={tr("Mode")} sub={tr("Mode terang memberi poni warna putih saat terbuka. Saat tertutup poni tetap hitam agar menyatu dengan layar.")}>
+                <div class="seg">
+                  {#each MODES as [v, l] (v)}
+                    <button
+                      class:on={s.appearance === v}
+                      onclick={() => {
+                        s.appearance = v;
+                        save();
+                      }}>{tr(l)}</button
+                    >
+                  {/each}
+                </div>
+              </Row>
+              <Row label={tr("Huruf")} sub={tr("Dipakai di poni dan jendela ini.")}>
+                <select
+                  class="select"
+                  bind:value={s.font}
+                  onchange={save}
+                  style:font-family={FONTS[s.font].stack}
+                >
+                  {#each Object.entries(FONTS) as [k, f] (k)}
+                    <option value={k as FontId} style:font-family={f.stack}>{f.label}</option>
+                  {/each}
+                </select>
+              </Row>
+            </div>
             <div class="themes">
               {#each themes as t (t.id)}
                 <button
@@ -350,15 +462,15 @@
                       <span class="pv-eq"><i></i><i></i><i></i></span>
                     </div>
                   </div>
-                  <div class="tlabel">{t.label}</div>
-                  <div class="tsub">{t.sub}</div>
+                  <div class="tlabel">{tr(t.label)}</div>
+                  <div class="tsub">{tr(t.sub)}</div>
                 </button>
               {/each}
             </div>
             <div class="group">
               <Row
-                label="Warna aksen"
-                sub={s.theme === "artwork" ? "Gaya Warna sampul memakai warna dari sampul lagu." : ACCENTS[s.accent].label}
+                label={tr("Warna aksen")}
+                sub={s.theme === "artwork" ? tr("Gaya Warna sampul memakai warna dari sampul lagu.") : tr(ACCENTS[s.accent].label)}
               >
                 <div class="swatches">
                   {#each Object.entries(ACCENTS) as [k, a] (k)}
@@ -366,8 +478,8 @@
                       class="sw"
                       class:on={s.accent === k}
                       style:background={a.color}
-                      title={a.label}
-                      aria-label={a.label}
+                      title={tr(a.label)}
+                      aria-label={tr(a.label)}
                       onclick={() => {
                         s.accent = k as Accent;
                         save();
@@ -378,61 +490,136 @@
                   {/each}
                 </div>
               </Row>
-              <Row label="Kurangi gerakan" sub="Matikan animasi pegas dan transisi.">
-                <Toggle label="Kurangi gerakan" bind:checked={s.reduceMotion} onchange={save} />
+              <Row label={tr("Kurangi gerakan")} sub={tr("Matikan animasi pegas dan transisi.")}>
+                <Toggle label={tr("Kurangi gerakan")} bind:checked={s.reduceMotion} onchange={save} />
               </Row>
             </div>
-            <h2>Halaman di poni</h2>
+            <h2>{tr("Halaman di poni")}</h2>
             <div class="group">
               {#each PAGES.filter((p) => p.id !== "music" && p.id !== "ask") as p (p.id)}
-                <Row label={p.title}>
-                  <Toggle label={p.title} checked={!s.hiddenPages.includes(p.id)} onchange={(on: boolean) => togglePage(p.id, on)} />
+                <Row label={tr(p.title)}>
+                  <Toggle label={tr(p.title)} checked={!s.hiddenPages.includes(p.id)} onchange={(on: boolean) => togglePage(p.id, on)} />
                 </Row>
               {/each}
             </div>
           {:else if section === "ai"}
-            <h1>Tanya AI</h1>
-            <p class="lead">Poniku memakai Google Gemini untuk menjawab dan menerjemahkan. Kuncinya gratis dan milik Anda sendiri.</p>
-            <div class="group">
-              <Row label="Kunci Gemini" sub={keyStatus.set ? `Tersimpan terenkripsi (${keyStatus.hint})` : "Belum diatur"}>
-                {#if keyStatus.set}
-                  <button class="btn" onclick={runTest} disabled={keyTest.state === "testing"}>Uji</button>
-                  <button class="btn" onclick={removeKey}>Hapus</button>
-                {/if}
-              </Row>
-              <Row label={keyStatus.set ? "Ganti kunci" : "Tempel kunci di sini"} stack>
-                <form
-                  class="inline"
-                  onsubmit={(e) => {
-                    e.preventDefault();
-                    saveKey();
+            <h1>{tr("Tanya AI")}</h1>
+            <p class="lead">{tr("Pilih otak AI untuk Tanya dan Terjemah. Gemini memakai kunci gratis, sedangkan Claude Code dan Codex memakai langganan yang sudah masuk di laptop ini.")}</p>
+            <div class="providers">
+              {#each PROVIDERS as p (p.id)}
+                {@const info = cliInfo.find((c) => c.provider === p.id)}
+                <button
+                  class="provider"
+                  class:on={s.aiProvider === p.id}
+                  aria-pressed={s.aiProvider === p.id}
+                  onclick={() => {
+                    s.aiProvider = p.id;
+                    cliTest = { state: "idle", msg: "" };
+                    save();
                   }}
                 >
-                  <input class="input" type="password" bind:value={keyInput} placeholder="AIza…" autocomplete="off" spellcheck="false" />
-                  <button class="btn primary" type="submit" disabled={!keyInput.trim()}>Simpan</button>
-                </form>
-                {#if keyTest.state !== "idle"}
-                  <div class="status" data-state={keyTest.state}>
-                    {#if keyTest.state === "testing"}<LoaderCircle size={14} class="spin" /> Menguji kunci…
-                    {:else if keyTest.state === "ok"}<CircleCheck size={14} /> {keyTest.msg}
-                    {:else}<CircleX size={14} /> {keyTest.msg}{/if}
-                  </div>
-                {/if}
-              </Row>
+                  <span class="pname">{p.label}</span>
+                  <span class="psub">{tr(p.sub)}</span>
+                  {#if p.id !== "gemini"}
+                    <span class="pstat" data-ok={!!info?.path}>
+                      {#if !cliChecked}{tr("Memeriksa…")}{:else if info?.path}{tr("Terpasang")}{info.version ? ` · ${info.version.match(/\d+\.\d+\.\d+/)?.[0] ?? info.version}` : ""}{:else}{tr("Belum terpasang")}{/if}
+                    </span>
+                  {:else}
+                    <span class="pstat" data-ok={keyStatus.set}>{keyStatus.set ? tr("Kunci tersimpan") : tr("Butuh kunci")}</span>
+                  {/if}
+                </button>
+              {/each}
             </div>
-            <div class="help">
-              <div class="help-title">Cara mendapatkan kunci gratis</div>
-              <ol>
-                <li>Buka Google AI Studio, lalu masuk dengan akun Google Anda.</li>
-                <li>Klik <b>Create API key</b>, lalu salin kuncinya.</li>
-                <li>Tempel di kolom di atas, lalu klik <b>Simpan</b>.</li>
-              </ol>
-              <button class="btn" onclick={() => openUrl("https://aistudio.google.com/apikey")}
-                >Buka Google AI Studio <ExternalLink size={12} /></button
-              >
-            </div>
+            {#if s.aiProvider === "gemini"}
             <div class="group">
-              <Row label="Model" sub="Bila model ini tidak tersedia, Poniku memilih model flash terbaru secara otomatis.">
+                <Row label={tr("Kunci Gemini")} sub={keyStatus.set ? `Tersimpan terenkripsi (${keyStatus.hint})` : tr("Belum diatur")}>
+                  {#if keyStatus.set}
+                    <button class="btn" onclick={runTest} disabled={keyTest.state === "testing"}>{tr("Uji")}</button>
+                    <button class="btn" onclick={removeKey}>{tr("Hapus")}</button>
+                  {/if}
+                </Row>
+                <Row label={keyStatus.set ? tr("Ganti kunci") : tr("Tempel kunci di sini")} stack>
+                  <form
+                    class="inline"
+                    onsubmit={(e) => {
+                      e.preventDefault();
+                      saveKey();
+                    }}
+                  >
+                    <input class="input" type="password" bind:value={keyInput} placeholder="AIza…" autocomplete="off" spellcheck="false" />
+                    <button class="btn primary" type="submit" disabled={!keyInput.trim()}>{tr("Simpan")}</button>
+                  </form>
+                  {#if keyTest.state !== "idle"}
+                    <div class="status" data-state={keyTest.state}>
+                      {#if keyTest.state === "testing"}<LoaderCircle size={14} class="spin" /> {tr("Menguji kunci…")}
+                      {:else if keyTest.state === "ok"}<CircleCheck size={14} /> {keyTest.msg}
+                      {:else}<CircleX size={14} /> {keyTest.msg}{/if}
+                    </div>
+                  {/if}
+                </Row>
+              </div>
+              <div class="help">
+                <div class="help-title">{tr("Cara mendapatkan kunci gratis")}</div>
+                <ol>
+                  <li>{tr("Buka Google AI Studio, lalu masuk dengan akun Google Anda.")}</li>
+                  <li>{tr("Klik")} <b>Create API key</b>{tr(", lalu salin kuncinya.")}</li>
+                  <li>{tr("Tempel di kolom di atas, lalu klik")} <b>{tr("Simpan")}</b>.</li>
+                </ol>
+                <button class="btn" onclick={() => openUrl("https://aistudio.google.com/apikey")}
+                  >{tr("Buka Google AI Studio")} <ExternalLink size={12} /></button
+                >
+              </div>
+            {:else}
+              {@const info = cliInfo.find((c) => c.provider === s.aiProvider)}
+              <div class="group">
+                <Row label={tr("Program")} sub={info?.path ?? tr("Tidak ditemukan di laptop ini")}>
+                  <button class="btn" onclick={checkCli}>{tr("Periksa ulang")}</button>
+                  <button class="btn" onclick={runCliTest} disabled={!info?.path || cliTest.state === "testing"}>{tr("Uji")}</button>
+                </Row>
+                <Row label={tr("Model")} sub={s.aiProvider === "claude" ? tr("Bawaan mengikuti paket langganan Claude Anda.") : tr("Kosongkan untuk memakai model bawaan akun ChatGPT Anda.")}>
+                  {#if s.aiProvider === "claude"}
+                    <select class="select" bind:value={s.claudeModel} onchange={save}>
+                      <option value="">{tr("Bawaan")}</option>
+                      <option value="sonnet">Sonnet</option>
+                      <option value="opus">Opus</option>
+                      <option value="haiku">{tr("Haiku (cepat)")}</option>
+                    </select>
+                  {:else}
+                    <input class="input narrow" bind:value={s.codexModel} onchange={save} placeholder={tr("Bawaan")} spellcheck="false" />
+                  {/if}
+                </Row>
+                {#if cliTest.state !== "idle"}
+                  <Row label={tr("Hasil uji")} stack>
+                    <div class="status" data-state={cliTest.state}>
+                      {#if cliTest.state === "testing"}<LoaderCircle size={14} class="spin" /> {tr("Menghubungi")} {PROVIDERS.find((p) => p.id === s.aiProvider)?.label}…
+                      {:else if cliTest.state === "ok"}<CircleCheck size={14} /> {cliTest.msg}
+                      {:else}<CircleX size={14} /> {cliTest.msg}{/if}
+                    </div>
+                  </Row>
+                {/if}
+              </div>
+              {#if !info?.path && cliChecked}
+                <div class="help">
+                  <div class="help-title">{tr("Cara memasang")} {s.aiProvider === "claude" ? "Claude Code" : "Codex"}</div>
+                  <ol>
+                    {#if s.aiProvider === "claude"}
+                      <li>{tr("Pasang Claude Code dari situs resminya.")}</li>
+                      <li>{tr("Jalankan")} <b>claude</b> {tr("sekali di Terminal, lalu masuk dengan akun Claude Pro atau Max Anda.")}</li>
+                    {:else}
+                      <li>{tr("Pasang Codex CLI dari situs resminya.")}</li>
+                      <li>{tr("Jalankan")} <b>codex</b> {tr("sekali di Terminal, lalu masuk dengan akun ChatGPT Anda.")}</li>
+                    {/if}
+                    <li>{tr("Kembali ke sini dan klik")} <b>{tr("Periksa ulang")}</b>.</li>
+                  </ol>
+                  <button class="btn" onclick={() => openUrl(s.aiProvider === "claude" ? "https://docs.anthropic.com/en/docs/claude-code/setup" : "https://developers.openai.com/codex/cli")}
+                    >{tr("Buka panduan")} <ExternalLink size={12} /></button
+                  >
+                </div>
+              {/if}
+            {/if}
+            <div class="group">
+              {#if s.aiProvider === "gemini"}
+              <Row label={tr("Model")} sub={tr("Bila model ini tidak tersedia, Poniku memilih model flash terbaru secara otomatis.")}>
                 <input
                   class="input narrow"
                   list="models"
@@ -447,29 +634,33 @@
                   {#each models as m (m)}<option value={m}></option>{/each}
                 </datalist>
               </Row>
-              <Row label="Bahasa jawaban">
+              {/if}
+              <Row label={tr("Bahasa jawaban")}>
                 <select class="select" bind:value={s.aiLanguage} onchange={save}>
-                  <option value="Bahasa Indonesia">Indonesia</option>
-                  <option value="English">Inggris</option>
+                  <option value="Bahasa Indonesia">{tr("Indonesia")}</option>
+                  <option value="English">{tr("Inggris")}</option>
                 </select>
               </Row>
-              <Row label="Terjemahkan ke">
+              <Row label={tr("Terjemahkan ke")}>
                 <select class="select" bind:value={s.translateTarget} onchange={save}>
-                  {#each LANGUAGES as l (l.code)}<option value={l.code}>{l.label}</option>{/each}
+                  {#each LANGUAGES as l (l.code)}<option value={l.code}>{tr(l.label)}</option>{/each}
                 </select>
               </Row>
             </div>
             <p class="note">
-              Teks yang Anda tanyakan atau terjemahkan dikirim ke Google Gemini. Pada paket gratis, Google dapat memakai teks tersebut untuk
-              meningkatkan layanannya. Jangan kirim data rahasia.
+              {#if s.aiProvider === "gemini"}
+              {tr("Teks yang Anda tanyakan atau terjemahkan dikirim ke Google Gemini. Pada paket gratis, Google dapat memakai teks tersebut untuk meningkatkan layanannya. Jangan kirim data rahasia.")}
+              {:else}
+              {tr(s.aiProvider === "claude" ? "Pertanyaan dikirim ke Anthropic memakai akun yang masuk di Claude Code dan dihitung dalam kuota langganan Anda. Poniku menjalankannya dengan semua alat dimatikan, jadi ia tidak bisa membuka berkas atau menjalankan perintah." : "Pertanyaan dikirim ke OpenAI memakai akun yang masuk di Codex dan dihitung dalam kuota langganan Anda. Poniku menjalankannya di folder kosong dalam mode hanya-baca, jadi ia tidak bisa mengubah berkas di laptop.")}
+              {/if}
             </p>
           {:else if section === "prayer"}
-            <h1>Sholat & Cuaca</h1>
+            <h1>{tr("Sholat & Cuaca")}</h1>
             <div class="group">
-              <Row label="Lokasi" sub="{s.place.name}{s.place.region ? ` · ${s.place.region}` : ''}" stack>
+              <Row label={tr("Lokasi")} sub="{s.place.name}{s.place.region ? ` · ${s.place.region}` : ''}" stack>
                 <div class="search">
                   <Search size={14} />
-                  <input bind:value={placeQuery} oninput={onPlaceInput} placeholder="Cari kota atau kabupaten" spellcheck="false" />
+                  <input bind:value={placeQuery} oninput={onPlaceInput} placeholder={tr("Cari kota atau kabupaten")} spellcheck="false" />
                   {#if placeBusy}<LoaderCircle size={14} class="spin" />{/if}
                 </div>
                 {#if placeResults.length}
@@ -490,18 +681,18 @@
               </Row>
             </div>
             <div class="group">
-              <Row label="Metode perhitungan">
+              <Row label={tr("Metode perhitungan")}>
                 <select class="select" value={s.prayerMethod} onchange={(e) => setMethod(e.currentTarget.value)}>
-                  {#each Object.entries(METHODS) as [k, m] (k)}<option value={k}>{m.label}</option>{/each}
+                  {#each Object.entries(METHODS) as [k, m] (k)}<option value={k}>{tr(m.label)}</option>{/each}
                 </select>
               </Row>
-              <Row label="Penyesuaian (ihtiyat)" sub="Kemenag menambahkan 2 menit sebagai kehati-hatian.">
+              <Row label={tr("Penyesuaian (ihtiyat)")} sub={tr("Kemenag menambahkan 2 menit sebagai kehati-hatian.")}>
                 <Stepper bind:value={s.prayerAdjust} min={-10} max={10} suffix=" mnt" onchange={save} />
               </Row>
-              <Row label="Pengingat waktu sholat" sub="Poni memberi tahu saat masuk waktu sholat.">
-                <Toggle label="Pengingat waktu sholat" bind:checked={s.prayerReminder} onchange={save} />
+              <Row label={tr("Pengingat waktu sholat")} sub={tr("Poni memberi tahu saat masuk waktu sholat.")}>
+                <Toggle label={tr("Pengingat waktu sholat")} bind:checked={s.prayerReminder} onchange={save} />
               </Row>
-              <Row label="Satuan suhu">
+              <Row label={tr("Satuan suhu")}>
                 <div class="seg">
                   {#each units as [v, l] (v)}
                     <button
@@ -509,21 +700,20 @@
                       onclick={() => {
                         s.tempUnit = v;
                         save();
-                      }}>{l}</button
+                      }}>{tr(l)}</button
                     >
                   {/each}
                 </div>
               </Row>
             </div>
             <p class="note">
-              Waktu sholat dihitung di laptop ini dari posisi matahari. Data cuaca dari MET Norway (CC BY 4.0), pencarian lokasi dari
-              Open-Meteo.
+              {tr("Waktu sholat dihitung di laptop ini dari posisi matahari. Data cuaca dari MET Norway (CC BY 4.0), pencarian lokasi dari Open-Meteo.")}
             </p>
           {:else if section === "calendar"}
-            <h1>Kalender</h1>
-            <p class="lead">Tampilkan acara Google Calendar, atau kalender lain berformat iCal, di poni.</p>
+            <h1>{tr("Kalender")}</h1>
+            <p class="lead">{tr("Tampilkan acara Google Calendar, atau kalender lain berformat iCal, di poni.")}</p>
             <div class="group">
-              <Row label="Alamat iCal rahasia" stack>
+              <Row label={tr("Alamat iCal rahasia")} stack>
                 <form
                   class="inline"
                   onsubmit={(e) => {
@@ -538,12 +728,12 @@
                     spellcheck="false"
                   />
                   <button class="btn primary" type="submit" disabled={icalTest.state === "testing"}
-                    >{icalDraft.trim() ? "Simpan" : "Lepas"}</button
+                    >{icalDraft.trim() ? tr("Simpan") : tr("Lepas")}</button
                   >
                 </form>
                 {#if icalTest.state !== "idle"}
                   <div class="status" data-state={icalTest.state}>
-                    {#if icalTest.state === "testing"}<LoaderCircle size={14} class="spin" /> Memeriksa kalender…
+                    {#if icalTest.state === "testing"}<LoaderCircle size={14} class="spin" /> {tr("Memeriksa kalender…")}
                     {:else if icalTest.state === "ok"}<CircleCheck size={14} /> {icalTest.msg}
                     {:else}<CircleX size={14} /> {icalTest.msg}{/if}
                   </div>
@@ -551,69 +741,69 @@
               </Row>
             </div>
             <div class="help">
-              <div class="help-title">Cara mengambil alamatnya dari Google Calendar</div>
+              <div class="help-title">{tr("Cara mengambil alamatnya dari Google Calendar")}</div>
               <ol>
-                <li>Buka Google Calendar di browser, klik ikon roda gigi, lalu <b>Setelan</b>.</li>
-                <li>Di kiri, pilih kalender Anda di bagian <b>Setelan untuk kalender saya</b>.</li>
-                <li>Gulir ke <b>Integrasikan kalender</b>, lalu salin <b>Alamat rahasia dalam format iCal</b>.</li>
+                <li>{tr("Buka Google Calendar di browser, klik ikon roda gigi, lalu")} <b>{tr("Setelan")}</b>.</li>
+                <li>{tr("Di kiri, pilih kalender Anda di bagian")} <b>{tr("Setelan untuk kalender saya")}</b>.</li>
+                <li>{tr("Gulir ke")} <b>{tr("Integrasikan kalender")}</b>{tr(", lalu salin")} <b>{tr("Alamat rahasia dalam format iCal")}</b>.</li>
               </ol>
               <button class="btn" onclick={() => openUrl("https://calendar.google.com/calendar/r/settings")}
-                >Buka setelan Google Calendar <ExternalLink size={12} /></button
+                >{tr("Buka setelan Google Calendar")} <ExternalLink size={12} /></button
               >
             </div>
-            <p class="note">Alamat rahasia memberi akses baca ke kalender Anda. Poniku hanya menyimpannya di laptop ini.</p>
+            <p class="note">{tr("Alamat rahasia memberi akses baca ke kalender Anda. Poniku hanya menyimpannya di laptop ini.")}</p>
           {:else if section === "focus"}
-            <h1>Fokus & Air</h1>
+            <h1>{tr("Fokus & Air")}</h1>
             <div class="group">
-              <Row label="Durasi fokus"><Stepper bind:value={s.focusMin} min={1} max={120} suffix=" mnt" onchange={save} /></Row>
-              <Row label="Durasi istirahat"><Stepper bind:value={s.breakMin} min={1} max={60} suffix=" mnt" onchange={save} /></Row>
+              <Row label={tr("Durasi fokus")}><Stepper bind:value={s.focusMin} min={1} max={120} suffix=" mnt" onchange={save} /></Row>
+              <Row label={tr("Durasi istirahat")}><Stepper bind:value={s.breakMin} min={1} max={60} suffix=" mnt" onchange={save} /></Row>
             </div>
             <div class="group">
-              <Row label="Target minum per hari" sub="Hitungan kembali ke nol setiap hari.">
+              <Row label={tr("Target minum per hari")} sub={tr("Hitungan kembali ke nol setiap hari.")}>
                 <Stepper bind:value={s.waterGoal} min={1} max={20} suffix=" gelas" onchange={save} />
               </Row>
             </div>
           {:else if section === "keys"}
-            <h1>Pintasan</h1>
+            <h1>{tr("Pintasan")}</h1>
             <div class="group">
               {#each hotkeys as h (h.keys)}
                 <Row
-                  label={h.action === "ask" ? "Buka Tanya AI" : "Salin teks dari layar"}
-                  sub={h.ok ? undefined : "Semua kombinasi sedang dipakai aplikasi lain. Tutup aplikasi itu, lalu jalankan ulang Poniku."}
+                  label={h.action === "ask" ? tr("Buka Tanya AI") : tr("Salin teks dari layar")}
+                  sub={h.ok ? undefined : tr("Semua kombinasi sedang dipakai aplikasi lain. Tutup aplikasi itu, lalu jalankan ulang Poniku.")}
                 >
                   <span class="keys">
-                    {#each h.keys.split(" + ") as k, i (i)}{#if i > 0}<span class="plus">+</span>{/if}<kbd>{k}</kbd>{/each}
+                    {#each h.keys.split(" + ") as k, i (i)}{#if i > 0}<span class="plus">+</span>{/if}<kbd>{tr(k)}</kbd>{/each}
                   </span>
                   {#if !h.ok}<CircleX size={15} color="#ff453a" />{/if}
                 </Row>
               {/each}
-              <Row label="Tutup poni"><span class="keys"><kbd>Esc</kbd></span></Row>
-              <Row label="Pindah halaman di poni"><span class="keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd></span></Row>
+              <Row label={tr("Tutup poni")}><span class="keys"><kbd>Esc</kbd></span></Row>
+              <Row label={tr("Pindah halaman di poni")}><span class="keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd></span></Row>
             </div>
           {:else}
-            <h1>Tentang</h1>
+            <h1>{tr("Tentang")}</h1>
             <div class="about">
               <img src={iconUrl} alt="" width="84" height="84" />
               <div class="aname">Poniku</div>
-              <div class="aver">Versi {version}</div>
-              <p>Poni kecil yang hidup di bagian atas layar Windows. Semua data Anda disimpan di laptop ini, tanpa akun dan tanpa pelacakan.</p>
+              <div class="aver">{tr("Versi")} {version}</div>
+              <p>{tr("Poni kecil yang hidup di bagian atas layar Windows. Semua data Anda disimpan di laptop ini, tanpa akun dan tanpa pelacakan.")}</p>
               <div class="arow">
-                <button class="btn" onclick={() => openUrl("https://github.com/Rianfirnanda/poniku")}>Halaman GitHub <ExternalLink size={12} /></button>
+                <button class="btn" onclick={() => openUrl("https://github.com/Rianfirnanda/poniku")}>{tr("Halaman GitHub")} <ExternalLink size={12} /></button>
                 <button class="btn" onclick={() => openUrl("https://github.com/Rianfirnanda/poniku/releases/latest")}
-                  >Cek versi terbaru <ExternalLink size={12} /></button
+                  >{tr("Cek versi terbaru")} <ExternalLink size={12} /></button
                 >
               </div>
             </div>
             <div class="group">
-              <Row label="Lirik" sub="LRCLIB" />
-              <Row label="Cuaca" sub="MET Norway, lisensi CC BY 4.0" />
-              <Row label="Pencarian lokasi" sub="Open-Meteo" />
-              <Row label="Kurs mata uang" sub="ExchangeRate-API, cadangan Frankfurter" />
-              <Row label="Tanya AI dan terjemahan" sub="Google Gemini, memakai kunci Anda sendiri" />
+              <Row label={tr("Lirik")} sub="LRCLIB" />
+              <Row label={tr("Cuaca")} sub={tr("MET Norway, lisensi CC BY 4.0")} />
+              <Row label={tr("Pencarian lokasi")} sub="Open-Meteo" />
+              <Row label={tr("Kurs mata uang")} sub={tr("ExchangeRate-API, cadangan Frankfurter")} />
+              <Row label={tr("Tanya AI dan terjemahan")} sub={tr("Google Gemini, memakai kunci Anda sendiri")} />
             </div>
             <div class="group">
-              <Row label="Keluar dari Poniku" sub="Poni hilang sampai Poniku dijalankan lagi.">
-                <button class="btn danger" onclick={() => invoke("quit_app")}>Keluar</button>
+              <Row label={tr("Keluar dari Poniku")} sub={tr("Poni hilang sampai Poniku dijalankan lagi.")}>
+                <button class="btn danger" onclick={() => invoke("quit_app")}>{tr("Keluar")}</button>
               </Row>
             </div>
           {/if}
@@ -812,13 +1002,11 @@
   .status[data-state="fail"] {
     color: #d70015;
   }
-  @media (prefers-color-scheme: dark) {
-    .status[data-state="ok"] {
-      color: #30d158;
-    }
-    .status[data-state="fail"] {
-      color: #ff453a;
-    }
+  :global(:root[data-mode="dark"]) .status[data-state="ok"] {
+    color: #30d158;
+  }
+  :global(:root[data-mode="dark"]) .status[data-state="fail"] {
+    color: #ff453a;
   }
 
   .help {
@@ -962,6 +1150,80 @@
     color: var(--text-2);
   }
 
+  .eyestyles {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .eyestyle {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 6px 5px;
+    border-radius: 10px;
+    font-size: 10.5px;
+    color: var(--text-2);
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+    transition: outline-color 0.2s, background 0.2s;
+  }
+  .eyestyle:hover {
+    background: var(--fill-2);
+  }
+  .eyestyle.on {
+    outline-color: var(--accent);
+    color: var(--text);
+  }
+  .providers {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .provider {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 12px 12px 11px;
+    border-radius: 12px;
+    text-align: left;
+    background: var(--fill-3, rgba(255, 255, 255, 0.05));
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+    transition:
+      outline-color 0.2s,
+      background 0.2s;
+  }
+  .provider:hover {
+    background: var(--fill-2, rgba(255, 255, 255, 0.08));
+  }
+  .provider.on {
+    outline-color: var(--accent);
+  }
+  .pname {
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .psub {
+    font-size: 11px;
+    color: var(--text-2);
+  }
+  .pstat {
+    margin-top: 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 6px;
+    color: var(--text-2);
+    background: var(--fill-2, rgba(255, 255, 255, 0.08));
+  }
+  .pstat[data-ok="true"] {
+    color: #30d158;
+    background: rgba(48, 209, 88, 0.12);
+  }
   .swatches {
     display: flex;
     gap: 7px;

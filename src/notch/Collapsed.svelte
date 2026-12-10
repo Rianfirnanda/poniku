@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale } from "../lib/i18n.svelte";
   import { fade, scale } from "svelte/transition";
   import { backOut } from "svelte/easing";
   import Bars from "./ui/Bars.svelte";
@@ -25,9 +26,9 @@
 
   const now = $derived(new Date(store.now));
   const clock = $derived(
-    new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false }).format(now),
+    new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", hour12: false }).format(now),
   );
-  const day = $derived(new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric" }).format(now).replace(",", ""));
+  const day = $derived(new Intl.DateTimeFormat(locale(), { weekday: "short", day: "numeric" }).format(now).replace(",", ""));
 
   let measure: HTMLSpanElement | undefined = $state();
   let textW = $state(0);

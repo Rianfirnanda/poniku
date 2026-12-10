@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../../lib/i18n.svelte";
   import MusicIcon from "@lucide/svelte/icons/music";
   import MessageSquareQuote from "@lucide/svelte/icons/message-square-quote";
   import { invoke } from "../../lib/api";
@@ -63,8 +64,8 @@
   <div class="empty">
     <span class="eicon"><MusicIcon size={20} strokeWidth={1.9} /></span>
     <div>
-      <div class="etitle">Tidak ada yang diputar</div>
-      <div class="esub">Putar lagu di Spotify, YouTube, atau pemutar lain.</div>
+      <div class="etitle">{tr("Tidak ada yang diputar")}</div>
+      <div class="esub">{tr("Putar lagu di Spotify, YouTube, atau pemutar lain.")}</div>
     </div>
   </div>
 {:else}
@@ -73,7 +74,7 @@
       <div class="top">
         <div class="art" class:playing={m.playing}>
           {#if store.thumb}
-            <img src={store.thumb} alt="Sampul {m.title}" />
+            <img src={store.thumb} alt={tr("Sampul {title}", { title: m.title })} />
           {:else}
             <MusicIcon size={24} strokeWidth={1.7} />
           {/if}
@@ -106,23 +107,23 @@
           class="lyr-btn"
           class:on={side}
           disabled={!store.hasLyrics}
-          title={store.hasLyrics ? (side ? "Sembunyikan lirik" : "Tampilkan lirik") : "Lirik belum tersedia"}
+          title={store.hasLyrics ? (side ? tr("Sembunyikan lirik") : tr("Tampilkan lirik")) : tr("Lirik belum tersedia")}
           onclick={() => (store.lyricsSide = !store.lyricsSide)}
         >
           <MessageSquareQuote size={16} strokeWidth={2} />
         </button>
         <div class="main-ctl">
-          <button class="ctl" disabled={!m.canPrev} title="Sebelumnya" onclick={() => cmd("prev")}>
+          <button class="ctl" disabled={!m.canPrev} title={tr("Sebelumnya")} onclick={() => cmd("prev")}>
             <svg viewBox="0 0 24 24" width="17" height="17"><path d="M11 6 3 12l8 6zM21 6l-8 6 8 6z" /></svg>
           </button>
-          <button class="ctl big" title={m.playing ? "Jeda" : "Putar"} onclick={() => cmd("toggle")}>
+          <button class="ctl big" title={m.playing ? tr("Jeda") : tr("Putar")} onclick={() => cmd("toggle")}>
             {#if m.playing}
               <svg viewBox="0 0 24 24" width="19" height="19"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" /></svg>
             {:else}
               <svg viewBox="0 0 24 24" width="19" height="19"><path d="M8 5.2v13.6L19 12z" /></svg>
             {/if}
           </button>
-          <button class="ctl" disabled={!m.canNext} title="Berikutnya" onclick={() => cmd("next")}>
+          <button class="ctl" disabled={!m.canNext} title={tr("Berikutnya")} onclick={() => cmd("next")}>
             <svg viewBox="0 0 24 24" width="17" height="17"><path d="m13 6 8 6-8 6zM3 6l8 6-8 6z" /></svg>
           </button>
         </div>
@@ -151,7 +152,7 @@
   </div>
 
   {#if !store.hasLyrics && store.lyricsStatus === "none"}
-    <div class="note">Lirik tidak ditemukan. <button class="link" onclick={retryLyrics}>Coba lagi</button></div>
+    <div class="note">{tr("Lirik tidak ditemukan.")} <button class="link" onclick={retryLyrics}>{tr("Coba lagi")}</button></div>
   {/if}
 {/if}
 
@@ -169,18 +170,18 @@
     width: 50px;
     height: 50px;
     border-radius: 13px;
-    background: rgba(255, 255, 255, 0.07);
-    color: rgba(255, 255, 255, 0.55);
+    background: rgb(var(--ink) / 0.07);
+    color: rgb(var(--ink) / 0.55);
   }
   .etitle {
     font-size: 14px;
     font-weight: 650;
-    color: #fff;
+    color: rgb(var(--ink));
   }
   .esub {
     margin-top: 2px;
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.5);
+    color: rgb(var(--ink) / 0.5);
   }
 
   .music {
@@ -210,8 +211,8 @@
     overflow: hidden;
     display: grid;
     place-items: center;
-    background: rgba(255, 255, 255, 0.08);
-    color: rgba(255, 255, 255, 0.45);
+    background: rgb(var(--ink) / 0.08);
+    color: rgb(var(--ink) / 0.45);
     transform: scale(0.94);
     transition: transform 0.6s var(--spring);
     box-shadow: 0 6px 20px -8px color-mix(in srgb, var(--art-1) 60%, transparent);
@@ -231,7 +232,7 @@
     font-size: 15px;
     font-weight: 650;
     letter-spacing: -0.015em;
-    color: #fff;
+    color: rgb(var(--ink));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -239,7 +240,7 @@
   .artist {
     margin-top: 1px;
     font-size: 11.5px;
-    color: rgba(255, 255, 255, 0.5);
+    color: rgb(var(--ink) / 0.5);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -255,7 +256,7 @@
     flex: none;
     width: 38px;
     font-size: 11.5px;
-    color: #fff;
+    color: rgb(var(--ink));
   }
   .t.r {
     text-align: right;
@@ -265,7 +266,7 @@
     flex: 1;
     height: 4px;
     border-radius: 2px;
-    background: rgba(255, 255, 255, 0.2);
+    background: rgb(var(--ink) / 0.2);
     transition: height 0.2s var(--spring);
   }
   .bar.seekable:hover,
@@ -280,7 +281,7 @@
   .fill {
     height: 100%;
     border-radius: inherit;
-    background: #fff;
+    background: rgb(var(--ink));
   }
 
   .controls {
@@ -296,15 +297,15 @@
     width: 28px;
     height: 28px;
     border-radius: 8px;
-    color: rgba(255, 255, 255, 0.72);
+    color: rgb(var(--ink) / 0.72);
     transition:
       background 0.15s,
       color 0.15s,
       transform 0.25s var(--spring);
   }
   .lyr-btn:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.09);
-    color: #fff;
+    background: rgb(var(--ink) / 0.09);
+    color: rgb(var(--ink));
   }
   .lyr-btn.on {
     color: var(--accent);
@@ -323,7 +324,7 @@
     width: 34px;
     height: 32px;
     border-radius: 10px;
-    color: #fff;
+    color: rgb(var(--ink));
     fill: currentColor;
     transition:
       background 0.15s,
@@ -333,7 +334,7 @@
     fill: currentColor;
   }
   .ctl:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgb(var(--ink) / 0.1);
   }
   .ctl:active:not(:disabled) {
     transform: scale(0.86);
@@ -345,7 +346,7 @@
     justify-self: end;
     max-width: 100%;
     font-size: 10.5px;
-    color: rgba(255, 255, 255, 0.32);
+    color: rgb(var(--ink) / 0.32);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -358,7 +359,7 @@
     flex: none;
     width: 1px;
     margin: 2px 18px 4px;
-    background: rgba(255, 255, 255, 0.12);
+    background: rgb(var(--ink) / 0.12);
   }
   .lyrics {
     flex: 1;
@@ -380,7 +381,7 @@
     font-weight: 700;
     line-height: 1.5;
     letter-spacing: -0.01em;
-    color: rgba(255, 255, 255, 0.24);
+    color: rgb(var(--ink) / 0.24);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -390,10 +391,10 @@
       transform 0.5s var(--spring);
   }
   .lines li.near {
-    color: rgba(255, 255, 255, 0.42);
+    color: rgb(var(--ink) / 0.42);
   }
   .lines li.on {
-    color: #fff;
+    color: rgb(var(--ink));
     transform: scale(1.04);
   }
   .plain {
@@ -401,13 +402,13 @@
     overflow: auto;
     font-size: 13px;
     line-height: 1.6;
-    color: rgba(255, 255, 255, 0.75);
+    color: rgb(var(--ink) / 0.75);
   }
 
   .note {
     padding: 4px 18px 0;
     font-size: 11.5px;
-    color: rgba(255, 255, 255, 0.45);
+    color: rgb(var(--ink) / 0.45);
   }
   .link {
     color: var(--accent);

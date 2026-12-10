@@ -9,13 +9,22 @@
 
   let { size = 11, poke = true }: { size?: number; poke?: boolean } = $props();
 
-  const ew = $derived(Math.round(size * 0.62));
-  const eh = $derived(size);
-  const gap = $derived(Math.round(size * 0.62));
+  // Ukuran dasar tiap gaya mata (lebar dan tinggi relatif terhadap size).
+  const DIMS = {
+    pill: [0.62, 1],
+    round: [0.95, 0.95],
+    anime: [0.8, 1.12],
+    dot: [0.62, 0.62],
+    line: [1.05, 0.34],
+  } as const;
+  const look = $derived(store.settings.eyeStyle ?? "pill");
+  const ew = $derived(Math.round(size * DIMS[look][0]));
+  const eh = $derived(Math.max(3, Math.round(size * DIMS[look][1])));
+  const gap = $derived(Math.round(size * (look === "round" || look === "anime" ? 0.5 : 0.62)));
   const padX = 5;
   const padY = 4;
   const W = $derived(ew * 2 + gap + padX * 2);
-  const H = $derived(eh + padY * 2);
+  const H = $derived(Math.max(eh, Math.round(size)) + padY * 2);
 
   const LX = new Phys(0, 260, 24, 0.002);
   const LY = new Phys(0, 260, 24, 0.002);
@@ -25,6 +34,10 @@
   const WINK = new Phys(0, 600, 34, 0.003);
   const HEART = new Phys(0, 220, 17, 0.003);
   const SC = new Phys(1, 320, 13, 0.002);
+  // Alis: positif = kesal (sudut dalam turun), negatif = sedih (sudut luar turun).
+  const BROW = new Phys(0, 300, 20, 0.003);
+  const DIZZY = new Phys(0, 200, 18, 0.003);
+  const CONF = new Phys(0, 260, 16, 0.003);
 
   const mood = $derived(currentMood());
 
@@ -33,11 +46,15 @@
 
   $effect(() => {
     const m = mood;
-    SC.target = m === "surprised" ? 1.25 : 1;
-    LID.target = m === "sleepy" ? 0.3 : m === "focus" ? 0.6 : m === "think" ? 0.85 : 1;
+    SC.target = m === "surprised" ? 1.25 : m === "angry" ? 0.95 : 1;
+    LID.target =
+      m === "sleepy" ? 0.3 : m === "bored" ? 0.5 : m === "focus" ? 0.6 : m === "sad" ? 0.78 : m === "think" ? 0.85 : 1;
     HAP.target = m === "happy" || (m === "vibe" && squint) ? 1 : 0;
     WINK.target = m === "wink" ? 1 : 0;
     HEART.target = m === "love" ? 1 : 0;
+    BROW.target = m === "angry" ? 1 : m === "sad" ? -1 : 0;
+    DIZZY.target = m === "dizzy" ? 1 : 0;
+    CONF.target = m === "confused" ? 1 : 0;
   });
 
   let svg: SVGSVGElement | undefined = $state();
@@ -48,9 +65,15 @@
     const m = mood;
     let tx = saccade.x;
     let ty = saccade.y;
-    if (m === "think") {
-      tx = 0.75;
+    if (m === "think" || m === "confused") {
+      tx = m === "confused" ? -0.6 : 0.75;
       ty = -0.85;
+    } else if (m === "bored") {
+      tx = 0.95;
+      ty = 0.1;
+    } else if (m === "sad") {
+      tx = saccade.x * 0.4;
+      ty = 0.6;
     } else if (m === "sleepy") {
       tx = saccade.x * 0.3;
       ty = 0.45;
@@ -134,22 +157,75 @@
     };
   });
 
+  function spiral(cx: number, cy: number, r: number) {
+    let d = "";
+    const turns = 2.4;
+    const n = 28;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const a = t * turns * Math.PI * 2;
+      const rr = r * t;
+      d += `${i ? "L" : "M"}${(cx + Math.cos(a) * rr).toFixed(2)} ${(cy + Math.sin(a) * rr).toFixed(2)}`;
+    }
+    return d;
+  }
+
   function eye(side: -1 | 1) {
-    const s = SC.x;
-    const cx = W / 2 + side * (gap / 2 + ew / 2) + LX.x * ew * 0.5;
+    // Bingung: satu mata menyipit, satunya membesar.
+    const conf = CONF.x * (side === -1 ? -0.28 : 0.2);
+    const s = SC.x * (1 + conf);
+    const cx = W / 2 + side * (gap / 2 + ew / 2) + LX.x * ew * (look === "round" ? 0.25 : 0.5);
     const cy = H / 2 + LY.x * eh * 0.2;
     const hap = Math.max(HAP.x, side === -1 ? WINK.x : 0);
     const shut = Math.min(1, Math.max(0, hap));
     const w = ew * s;
-    const h = Math.max(1.4, eh * s * OPEN.x * LID.x * (1 - 0.88 * shut));
-    // Kelopak bawah: mata kantuk/fokus tetap menempel ke garis bawah, bukan mengecil ke tengah.
-    const bottom = cy + (eh * s) / 2;
+    const full = eh * s;
+    const h = Math.max(1.4, full * OPEN.x * LID.x * (1 - 0.88 * shut));
+    // Kelopak: mata kantuk/fokus/bosan tetap menempel ke garis bawah, bukan mengecil ke tengah.
+    const bottom = cy + full / 2;
     const y = LID.x < 0.98 ? bottom - h : cy - h / 2;
-    const arcW = ew * 0.62;
-    const arc = `M${cx - arcW} ${cy + eh * 0.14}Q${cx} ${cy - eh * 0.5} ${cx + arcW} ${cy + eh * 0.14}`;
-    const k = (ew * 1.15) / 10;
+    const arcW = Math.max(ew * 0.62, 3.4);
+    const arcH = Math.max(eh, size * 0.7);
+    const arc = `M${cx - arcW} ${cy + arcH * 0.14}Q${cx} ${cy - arcH * 0.5} ${cx + arcW} ${cy + arcH * 0.14}`;
+    const k = (Math.max(ew, size * 0.62) * 1.15) / 10;
     const heart = `M${cx} ${cy + 4 * k}C${cx - 7 * k} ${cy - 1 * k} ${cx - 4 * k} ${cy - 7 * k} ${cx} ${cy - 3 * k}C${cx + 4 * k} ${cy - 7 * k} ${cx + 7 * k} ${cy - 1 * k} ${cx} ${cy + 4 * k}Z`;
-    return { x: cx - w / 2, y, w, h, rx: Math.min(w / 2, h / 2), arc, heart, hap: shut, heartA: HEART.x };
+    // Alis berupa potongan segitiga hitam di atas mata.
+    const b = BROW.x;
+    const inner = side === -1 ? cx + w / 2 + 1.5 : cx - w / 2 - 1.5;
+    const outer = side === -1 ? cx - w / 2 - 1.5 : cx + w / 2 + 1.5;
+    const top = y - 1.5;
+    const deep = Math.abs(b) * h * 0.62;
+    const brow =
+      b > 0
+        ? `M${outer} ${top}L${inner} ${top}L${inner} ${top + deep}Z`
+        : `M${outer} ${top}L${inner} ${top}L${outer} ${top + deep}Z`;
+    // Pupil untuk gaya bulat dan kilau untuk gaya anime.
+    const pr = Math.min(w * 0.3, h / 2 - 0.6);
+    const px = cx + LX.x * w * 0.2;
+    const py = y + h / 2 + LY.x * h * 0.12;
+    const gone = Math.max(shut, HEART.x, DIZZY.x);
+    return {
+      x: cx - w / 2,
+      y,
+      w,
+      h,
+      cx,
+      cy,
+      rx: Math.min(w / 2, h / 2),
+      arc,
+      heart,
+      hap: shut,
+      heartA: HEART.x,
+      dizzy: DIZZY.x,
+      spiral: spiral(cx, cy, Math.max(ew, eh, size * 0.6) * 0.55),
+      brow,
+      browA: Math.min(1, Math.abs(b) * 1.4) * (1 - gone),
+      pr,
+      px,
+      py,
+      show: 1 - gone,
+      tilt: BROW.x * 16 * (side === -1 ? 1 : -1),
+    };
   }
 
   const L = $derived(eye(-1));
@@ -169,21 +245,45 @@
     aria-hidden="true"
     onclick={onPoke}
   >
+    {#if look === "anime"}
+      <defs>
+        <linearGradient id="animeIris" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="color-mix(in srgb, var(--accent) 55%, #fff)" />
+          <stop offset="1" stop-color="var(--accent)" />
+        </linearGradient>
+      </defs>
+    {/if}
     {#each [L, R] as e, i (i)}
-      <rect
-        x={e.x}
-        y={e.y}
-        width={e.w}
-        height={e.h}
-        rx={e.rx}
-        opacity={(1 - e.hap * 0.95) * (1 - e.heartA)}
-        class="pill"
-      />
+      {#if e.show > 0.02}
+        <g opacity={e.show}>
+          {#if look === "round"}
+            <rect x={e.x} y={e.y} width={e.w} height={e.h} rx={e.rx} class="pill" />
+            {#if e.pr > 0.6}<circle cx={e.px} cy={e.py} r={e.pr} class="pupil" />{/if}
+          {:else if look === "anime"}
+            <rect x={e.x} y={e.y} width={e.w} height={e.h} rx={e.rx} fill="url(#animeIris)" />
+            {#if e.h > eh * 0.55}
+              <circle cx={e.x + e.w * 0.32} cy={e.y + e.h * 0.28} r={e.w * 0.2} class="shine" />
+              <circle cx={e.x + e.w * 0.68} cy={e.y + e.h * 0.72} r={e.w * 0.1} class="shine" opacity="0.8" />
+            {/if}
+          {:else if look === "line"}
+            <!-- Mata garis memiringkan dirinya sendiri untuk kesal atau sedih. -->
+            <rect x={e.x} y={e.y} width={e.w} height={e.h} rx={e.rx} class="pill" transform="rotate({e.tilt} {e.cx} {e.y + e.h / 2})" />
+          {:else}
+            <rect x={e.x} y={e.y} width={e.w} height={e.h} rx={e.rx} class="pill" />
+          {/if}
+          {#if e.browA > 0.02 && look !== "line"}
+            <path d={e.brow} class="lid" opacity={e.browA} />
+          {/if}
+        </g>
+      {/if}
       {#if e.hap > 0.02}
-        <path d={e.arc} class="arc" stroke-width={Math.max(1.6, ew * 0.42)} opacity={e.hap * (1 - e.heartA)} />
+        <path d={e.arc} class="arc" stroke-width={Math.max(1.6, Math.max(ew, size * 0.62) * 0.42)} opacity={e.hap * (1 - e.heartA) * (1 - e.dizzy)} />
       {/if}
       {#if e.heartA > 0.02}
-        <path d={e.heart} class="heart" opacity={e.heartA} transform-origin="{e.x + e.w / 2} {H / 2}" style:scale={0.6 + 0.4 * e.heartA} />
+        <path d={e.heart} class="heart" opacity={e.heartA} transform-origin="{e.cx} {H / 2}" style:scale={0.6 + 0.4 * e.heartA} />
+      {/if}
+      {#if e.dizzy > 0.02}
+        <path d={e.spiral} class="spiral" opacity={e.dizzy} transform-origin="{e.cx} {e.cy}" style:animation-direction={i ? "reverse" : "normal"} />
       {/if}
     {/each}
   </svg>
@@ -213,12 +313,34 @@
       transform: translateY(0.8px) rotate(3deg);
     }
   }
+  /* Warna mata mengikuti tinta: putih di poni gelap, gelap di poni terang. */
   .pill {
+    fill: rgb(var(--ink));
+  }
+  .pupil {
+    fill: var(--body);
+  }
+  .shine {
     fill: #fff;
+  }
+  .lid {
+    fill: var(--body);
+  }
+  .spiral {
+    fill: none;
+    stroke: rgb(var(--ink));
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      rotate: 360deg;
+    }
   }
   .arc {
     fill: none;
-    stroke: #fff;
+    stroke: rgb(var(--ink));
     stroke-linecap: round;
   }
   .heart {

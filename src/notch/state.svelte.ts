@@ -1,3 +1,5 @@
+import { tr } from "../lib/i18n.svelte";
+import { LOW_BATTERY, type ReactKind } from "./mood";
 import { invoke, listen, loadJson, saveJson } from "../lib/api";
 import { DEFAULT_SETTINGS, MASCOTS, normalize, saveSettings, type Settings } from "../lib/settings";
 import { cleanTrack, findLyrics, type Lyrics } from "../lib/lyrics";
@@ -105,7 +107,7 @@ class Store {
     laps: [],
   });
   /** Reaksi singkat mata (kaget, senang, dan lainnya). */
-  react = $state<{ kind: "surprised" | "happy" | "wink" | "love"; at: number } | null>(null);
+  react = $state<{ kind: ReactKind; at: number } | null>(null);
 
   pomo = $state<{ mode: "focus" | "break"; running: boolean; endsAt: number; remaining: number }>({
     mode: "focus",
@@ -152,7 +154,7 @@ let toastSeq = 0;
 let reactTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** Mata menunjukkan ekspresi sebentar. */
-export function react(kind: "surprised" | "happy" | "wink" | "love", ms = 1600) {
+export function react(kind: ReactKind, ms = 1600) {
   clearTimeout(reactTimer);
   store.react = { kind, at: Date.now() };
   reactTimer = setTimeout(() => (store.react = null), ms);
@@ -239,8 +241,8 @@ function pomoTick() {
   if (store.settings.chime) chime("done");
   showToast(
     finished === "focus"
-      ? { icon: "coffee", title: "Sesi fokus selesai", body: `Istirahat ${store.settings.breakMin} menit dulu.`, tone: "green" }
-      : { icon: "timer", title: "Istirahat selesai", body: "Siap mulai sesi fokus berikutnya.", tone: "accent" },
+      ? { icon: "coffee", title: tr("Sesi fokus selesai"), body: tr("Istirahat {n} menit dulu.", { n: store.settings.breakMin }), tone: "green" }
+      : { icon: "timer", title: tr("Istirahat selesai"), body: tr("Siap mulai sesi fokus berikutnya."), tone: "accent" },
     7000,
   );
 }
@@ -293,7 +295,7 @@ function timerTick() {
   if (!t.running || Date.now() < t.endsAt) return;
   store.timer = { running: false, endsAt: 0, remaining: 0, total: t.total };
   if (store.settings.chime) chime("done");
-  showToast({ icon: "bell", title: "Waktu habis", body: "Timer sudah selesai.", tone: "orange" }, 8000);
+  showToast({ icon: "bell", title: tr("Waktu habis"), body: tr("Timer sudah selesai."), tone: "orange" }, 8000);
 }
 
 export function stopwatchToggle() {
@@ -405,7 +407,12 @@ export async function initStore() {
   const readBattery = () =>
     invoke<{ percent: number | null; charging: boolean }>("battery")
       .then((b) => {
+        const prev = store.battery;
         store.battery = b;
+        // Senang saat charger dicolok, kaget saat baterai baru saja turun di bawah batas.
+        if (prev && !prev.charging && b.charging) react("happy", 2200);
+        else if (prev && !b.charging && b.percent !== null && prev.percent !== null && prev.percent > LOW_BATTERY && b.percent <= LOW_BATTERY)
+          react("surprised", 2000);
       })
       .catch(() => {});
   readBattery();

@@ -1,5 +1,7 @@
 /* Dasar gaya Poniku: tipografi dan warna bernuansa macOS. */
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/space-grotesk";
 
 :root {
   --font: "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;

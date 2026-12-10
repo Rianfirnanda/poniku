@@ -1,3 +1,4 @@
+mod aicli;
 mod autostart;
 mod clip;
 mod hover;
@@ -351,12 +352,16 @@ pub fn run() {
             }
         })
         .manage(hover::HoverState::default())
+        .manage(aicli::AiCliState::default())
         .manage(clip::ClipState::default())
         .manage(media::MediaCtl::default())
         .manage(HotkeyStatus::default())
         .invoke_handler(tauri::generate_handler![
             hover::set_hit_rect,
             hover::set_mascot_rect,
+            aicli::ai_cli_status,
+            aicli::ai_cli_ask,
+            aicli::ai_cli_cancel,
             hover::notch_ready,
             hover::set_hide_fullscreen,
             media::media_cmd,

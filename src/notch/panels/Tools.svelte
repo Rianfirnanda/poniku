@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../../lib/i18n.svelte";
   import { onMount } from "svelte";
   import { flip } from "svelte/animate";
   import { fade } from "svelte/transition";
@@ -50,7 +51,7 @@
     try {
       await invoke("open_path", { path });
     } catch {
-      showToast({ icon: "alert", title: "File tidak ditemukan", body: fileName(path), tone: "orange" });
+      showToast({ icon: "alert", title: tr("File tidak ditemukan"), body: fileName(path), tone: "orange" });
       removeItem(path);
     }
   }
@@ -75,7 +76,7 @@
   <div class="sub-tabs">
     {#each tabs as t (t.id)}
       <button class:on={tab === t.id} onclick={() => (tab = t.id)}>
-        <t.icon size={13} strokeWidth={2.1} />{t.label}
+        <t.icon size={13} strokeWidth={2.1} />{tr(t.label)}
       </button>
     {/each}
   </div>
@@ -83,29 +84,29 @@
   {#if tab === "clip"}
     {#if !store.settings.clipboardHistory}
       <div class="empty">
-        <div class="title">Riwayat clipboard dimatikan</div>
-        <div class="sub">Nyalakan di Pengaturan untuk menyimpan teks yang Anda salin selama Poniku berjalan.</div>
-        <button class="btn" onclick={() => openSettings("general")}>Buka Pengaturan</button>
+        <div class="title">{tr("Riwayat clipboard dimatikan")}</div>
+        <div class="sub">{tr("Nyalakan di Pengaturan untuk menyimpan teks yang Anda salin selama Poniku berjalan.")}</div>
+        <button class="btn" onclick={() => openSettings("general")}>{tr("Buka Pengaturan")}</button>
       </div>
     {:else if store.clips.length === 0}
       <div class="empty">
-        <div class="title">Riwayat masih kosong</div>
-        <div class="sub">Teks yang Anda salin akan muncul di sini. Riwayat hanya disimpan di memori dan hilang saat Poniku ditutup.</div>
+        <div class="title">{tr("Riwayat masih kosong")}</div>
+        <div class="sub">{tr("Teks yang Anda salin akan muncul di sini. Riwayat hanya disimpan di memori dan hilang saat Poniku ditutup.")}</div>
       </div>
     {:else}
       <div class="list-head">
-        <span class="label">{store.clips.length} item terakhir</span>
-        <button class="link small" onclick={() => invoke("clip_clear")}>Hapus semua</button>
+        <span class="label">{store.clips.length} {tr("item terakhir")}</span>
+        <button class="link small" onclick={() => invoke("clip_clear")}>{tr("Hapus semua")}</button>
       </div>
       <ul class="clips scroll">
         {#each store.clips as c, i (c)}
           <li animate:flip={{ duration: 250 }} in:fade={{ duration: 150 }}>
-            <button class="clip" title="Klik untuk menyalin" onclick={() => copyWithToast(c)}>
+            <button class="clip" title={tr("Klik untuk menyalin")} onclick={() => copyWithToast(c)}>
               <span class="ctext">{preview(c)}</span>
-              <span class="cmeta">{c.length} karakter</span>
+              <span class="cmeta">{c.length} {tr("karakter")}</span>
             </button>
-            <button class="icon-btn" title="Salin" onclick={() => copyWithToast(c)}><Copy size={13} strokeWidth={2.1} /></button>
-            <button class="icon-btn" title="Hapus" onclick={() => invoke("clip_remove", { index: i })}><X size={13} strokeWidth={2.2} /></button>
+            <button class="icon-btn" title={tr("Salin")} onclick={() => copyWithToast(c)}><Copy size={13} strokeWidth={2.1} /></button>
+            <button class="icon-btn" title={tr("Hapus")} onclick={() => invoke("clip_remove", { index: i })}><X size={13} strokeWidth={2.2} /></button>
           </li>
         {/each}
       </ul>
@@ -113,12 +114,12 @@
   {:else if tab === "shelf"}
     <div class="drop" class:active={store.dragging}>
       <Inbox size={18} strokeWidth={2} />
-      <span>{store.dragging ? "Lepaskan untuk menyimpan di Shelf" : "Seret file ke poni untuk disimpan sementara di sini"}</span>
+      <span>{store.dragging ? tr("Lepaskan untuk menyimpan di Shelf") : tr("Seret file ke poni untuk disimpan sementara di sini")}</span>
     </div>
     {#if store.shelf.length}
       <div class="list-head">
-        <span class="label">{store.shelf.length} file</span>
-        <button class="link small" onclick={clearShelf}>Kosongkan</button>
+        <span class="label">{store.shelf.length} {tr("file")}</span>
+        <button class="link small" onclick={clearShelf}>{tr("Kosongkan")}</button>
       </div>
       <ul class="files scroll">
         {#each store.shelf as f (f.path)}
@@ -128,8 +129,8 @@
               <span class="ficon"><Icon size={16} strokeWidth={1.9} /></span>
               <span class="fname">{fileName(f.path)}</span>
             </button>
-            <button class="icon-btn" title="Tampilkan di folder" onclick={() => reveal(f.path)}><FolderOpen size={13} strokeWidth={2.1} /></button>
-            <button class="icon-btn" title="Hapus dari Shelf" onclick={() => removeItem(f.path)}><X size={13} strokeWidth={2.2} /></button>
+            <button class="icon-btn" title={tr("Tampilkan di folder")} onclick={() => reveal(f.path)}><FolderOpen size={13} strokeWidth={2.1} /></button>
+            <button class="icon-btn" title={tr("Hapus dari Shelf")} onclick={() => removeItem(f.path)}><X size={13} strokeWidth={2.2} /></button>
           </li>
         {/each}
       </ul>
@@ -138,20 +139,20 @@
     <div class="ocr">
       <span class="oicon"><ScanText size={20} strokeWidth={2} /></span>
       <div class="otext">
-        <div class="otitle">Salin teks dari mana saja di layar</div>
-        <div class="osub">Pilih area, teksnya langsung tersalin. Dibaca di laptop ini, tanpa internet.{#if ocrKeys} Pintasan: {ocrKeys}{/if}</div>
+        <div class="otitle">{tr("Salin teks dari mana saja di layar")}</div>
+        <div class="osub">{tr("Pilih area, teksnya langsung tersalin. Dibaca di laptop ini, tanpa internet.")}{#if ocrKeys} {tr("Pintasan:")} {ocrKeys.replace("Spasi", tr("Spasi"))}{/if}</div>
       </div>
       {#if store.ocrBusy}
-        <button class="btn" onclick={cancelOcr}><LoaderCircle size={12} class="spin" /> Batal</button>
+        <button class="btn" onclick={cancelOcr}><LoaderCircle size={12} class="spin" /> {tr("Batal")}</button>
       {:else}
-        <button class="btn primary" onclick={startOcr}>Pilih area</button>
+        <button class="btn primary" onclick={startOcr}>{tr("Pilih area")}</button>
       {/if}
     </div>
     {#if store.ocrText}
       <div class="ocr-result">
         <div class="list-head">
-          <span class="label">Hasil terakhir</span>
-          <button class="btn" onclick={() => copyWithToast(store.ocrText)}><Copy size={12} strokeWidth={2.2} /> Salin</button>
+          <span class="label">{tr("Hasil terakhir")}</span>
+          <button class="btn" onclick={() => copyWithToast(store.ocrText)}><Copy size={12} strokeWidth={2.2} /> {tr("Salin")}</button>
         </div>
         <div class="otres scroll">{store.ocrText}</div>
       </div>

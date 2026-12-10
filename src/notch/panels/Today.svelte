@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../../lib/i18n.svelte";
   import { flip } from "svelte/animate";
   import { fade, fly } from "svelte/transition";
   import Plus from "@lucide/svelte/icons/plus";
@@ -52,7 +53,7 @@
     <div class="head">
       {#if store.todos.length}<span class="big tnum">{doneCount}<span class="of">/{store.todos.length}</span></span>{/if}
       <span class="count">
-        {#if store.todos.length === 0}Tugas hari ini{:else if left === 0}Semua tugas selesai{:else}tugas selesai hari ini{/if}
+        {#if store.todos.length === 0}{tr("Tugas hari ini")}{:else if left === 0}{tr("Semua tugas selesai")}{:else}{tr("tugas selesai hari ini")}{/if}
       </span>
     </div>
 
@@ -64,23 +65,23 @@
       }}
     >
       <Plus size={15} strokeWidth={2.2} />
-      <input bind:value={draft} placeholder="Tambah tugas, lalu Enter" maxlength="200" />
+      <input bind:value={draft} placeholder={tr("Tambah tugas, lalu Enter")} maxlength="200" />
     </form>
 
     {#if store.todos.length === 0}
       <div class="empty" in:fade={{ duration: 200 }}>
         <span class="eico"><ListChecks size={16} strokeWidth={2} /></span>
-        <span>Belum ada tugas. Tulis satu di atas, lalu tekan Enter.</span>
+        <span>{tr("Belum ada tugas. Tulis satu di atas, lalu tekan Enter.")}</span>
       </div>
     {/if}
     <ul class="list scroll">
       {#each sorted as t (t.id)}
         <li class:done={t.done} animate:flip={{ duration: 300 }} in:fly={{ y: -6, duration: 200 }} out:fade={{ duration: 120 }}>
-          <button class="check" role="checkbox" aria-checked={t.done} aria-label="Tandai selesai" onclick={() => toggle(t.id)}>
+          <button class="check" role="checkbox" aria-checked={t.done} aria-label={tr("Tandai selesai")} onclick={() => toggle(t.id)}>
             {#if t.done}<Check size={11} strokeWidth={3} />{/if}
           </button>
           <span class="text" title={t.text}>{t.text}</span>
-          <button class="del icon-btn" title="Hapus" onclick={() => remove(t.id)}><X size={13} strokeWidth={2.2} /></button>
+          <button class="del icon-btn" title={tr("Hapus")} onclick={() => remove(t.id)}><X size={13} strokeWidth={2.2} /></button>
         </li>
       {/each}
     </ul>
@@ -97,11 +98,11 @@
       </div>
       <div class="pomo-right">
         <div class="pomo-modes">
-          <button class:on={store.pomo.mode === "focus"} onclick={() => pomoReset("focus")}>Fokus</button>
-          <button class:on={store.pomo.mode === "break"} onclick={() => pomoReset("break")}>Istirahat</button>
+          <button class:on={store.pomo.mode === "focus"} onclick={() => pomoReset("focus")}>{tr("Fokus")}</button>
+          <button class:on={store.pomo.mode === "break"} onclick={() => pomoReset("break")}>{tr("Istirahat")}</button>
         </div>
         <div class="pomo-ctl">
-          <button class="round primary" title={store.pomo.running ? "Jeda" : "Mulai"} onclick={pomoToggle}>
+          <button class="round primary" title={store.pomo.running ? tr("Jeda") : "Mulai"} onclick={pomoToggle}>
             {#if store.pomo.running}<Pause size={13} fill="currentColor" strokeWidth={1.5} />{:else}<Play
                 size={13}
                 fill="currentColor"
@@ -109,14 +110,14 @@
                 style="margin-left:1px"
               />{/if}
           </button>
-          <button class="round" title="Ulang" onclick={() => pomoReset()}><RotateCcw size={12} strokeWidth={2.2} /></button>
+          <button class="round" title={tr("Ulang")} onclick={() => pomoReset()}><RotateCcw size={12} strokeWidth={2.2} /></button>
         </div>
       </div>
     </div>
 
     <div class="card water">
       <div class="wtop">
-        <span>Air minum</span>
+        <span>{tr("Air minum")}</span>
         <span class="wcount tnum"><b>{water}</b> / {goal}</span>
       </div>
       <div class="drops">
@@ -124,7 +125,7 @@
           <button
             class="drop"
             class:full={i < water}
-            title="{i + 1} gelas"
+            title="{tr("{n} gelas", { n: i + 1 })}"
             onclick={() => setWater(i + 1 === water ? i : i + 1)}
           >
             <Droplet size={15} strokeWidth={2} fill={i < water ? "currentColor" : "none"} />
@@ -166,11 +167,11 @@
   .of {
     font-size: 15px;
     font-weight: 600;
-    color: rgba(255, 255, 255, 0.4);
+    color: rgb(var(--ink) / 0.4);
   }
   .count {
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.55);
+    color: rgb(var(--ink) / 0.55);
   }
   .add {
     display: flex;
@@ -179,7 +180,7 @@
     height: 32px;
     padding: 0 12px;
     border-radius: 16px;
-    background: rgba(255, 255, 255, 0.08);
+    background: rgb(var(--ink) / 0.08);
     border: 1px solid transparent;
     color: var(--text-3);
     transition:
@@ -210,10 +211,10 @@
     margin-top: 10px;
     padding: 12px 14px;
     border-radius: 14px;
-    border: 1px dashed rgba(255, 255, 255, 0.12);
+    border: 1px dashed rgb(var(--ink) / 0.12);
     font-size: 12px;
     line-height: 1.4;
-    color: rgba(255, 255, 255, 0.5);
+    color: rgb(var(--ink) / 0.5);
   }
   .eico {
     flex: none;
@@ -295,7 +296,7 @@
   }
   .card {
     border-radius: 16px;
-    background: rgba(255, 255, 255, 0.07);
+    background: rgb(var(--ink) / 0.07);
     padding: 10px 12px;
   }
   .pomo {
@@ -330,7 +331,7 @@
     transition: all 0.2s;
   }
   .pomo-modes button.on {
-    background: rgba(255, 255, 255, 0.13);
+    background: rgb(var(--ink) / 0.13);
     color: var(--text);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   }
