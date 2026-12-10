@@ -152,6 +152,7 @@
       inset 0 0 26px 10px rgba(255, 244, 225, 0.75);
   }
   video {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;

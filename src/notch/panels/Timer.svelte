@@ -154,7 +154,7 @@
     display: flex;
     align-items: center;
     gap: 18px;
-    padding: 2px 18px 4px;
+    padding: 2px 16px 4px;
   }
   .dial {
     position: relative;
@@ -164,6 +164,7 @@
   }
   .dial svg {
     transform: rotate(-90deg);
+    overflow: visible;
   }
   .track {
     fill: none;
@@ -344,11 +345,15 @@
     list-style: none;
     height: 54px;
     overflow-y: auto;
+    scroll-snap-type: y mandatory;
   }
   .laps li {
     display: flex;
     justify-content: space-between;
-    padding: 2px 2px;
+    height: 18px;
+    line-height: 18px;
+    padding: 0 2px;
+    scroll-snap-align: start;
     font-size: 12px;
     color: rgb(var(--ink) / 0.85);
   }

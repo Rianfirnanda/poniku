@@ -541,7 +541,7 @@
     <div class="layer full" class:show={mode === "open"} inert={mode !== "open"}>
       <div class="inner" style:width="{pageW}px" bind:clientHeight={contentH}>
         {#if !askMode}
-          <div class="hdr-wrap"><Header title={tr(page.title)} hue={page.hue} icon={page.icon} /></div>
+          <div class="hdr-wrap"><Header title={tr(page.title)} hue={page.hue} icon={page.icon} compact={pageW < 480} /></div>
         {/if}
 
         <section class="pages">

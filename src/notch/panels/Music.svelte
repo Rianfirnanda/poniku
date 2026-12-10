@@ -187,7 +187,7 @@
   .music {
     display: flex;
     align-items: stretch;
-    padding: 2px 18px 2px;
+    padding: 2px 16px 2px;
   }
   .player {
     flex: 1;
@@ -375,6 +375,8 @@
     transition: transform 0.6s var(--spring);
   }
   .lines li {
+    /* Baris aktif diperbesar 4%; sisakan ruang agar ujungnya tidak terpotong. */
+    width: 96%;
     min-height: 27px;
     padding: 3px 0;
     font-size: 14px;

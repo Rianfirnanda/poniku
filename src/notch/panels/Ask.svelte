@@ -441,7 +441,8 @@
     gap: 10px;
     padding: 0 20px;
   }
-  .body:not(:empty) {
+  /* :empty tidak berlaku karena ada spasi templat; cek elemen anak saja. */
+  .body:has(> *) {
     padding-top: 12px;
     padding-bottom: 14px;
   }
@@ -601,6 +602,11 @@
   }
   .alert span {
     flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .alert :global(svg) {
+    flex: none;
   }
 
   .setup {

@@ -1,3 +1,9 @@
+<script module lang="ts">
+  const N = 40;
+  // Riwayat kecepatan disimpan di luar komponen supaya grafik tidak mulai dari kosong setiap halaman dibuka.
+  const past = { down: Array<number>(N).fill(0), up: Array<number>(N).fill(0) };
+</script>
+
 <script lang="ts">
   import { tr, locale } from "../../lib/i18n.svelte";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
@@ -18,9 +24,8 @@
   }
 
   let s = $state<Stats | null>(null);
-  const N = 40;
-  let down = $state<number[]>([]);
-  let up = $state<number[]>([]);
+  let down = $state<number[]>(past.down);
+  let up = $state<number[]>(past.up);
 
   $effect(() => {
     if (!store.open) return;
@@ -29,8 +34,8 @@
       const v = await invoke<Stats>("sys_stats").catch(() => null);
       if (!alive || !v) return;
       s = v;
-      down = [...down, v.netDown].slice(-N);
-      up = [...up, v.netUp].slice(-N);
+      down = past.down = [...past.down, v.netDown].slice(-N);
+      up = past.up = [...past.up, v.netUp].slice(-N);
     };
     read();
     const t = setInterval(read, 1200);
@@ -79,11 +84,10 @@
   );
 
   function spark(vals: number[], w: number, h: number) {
-    if (vals.length < 2) return "";
-    const max = Math.max(1, ...down, ...up);
+    // Skala minimal 20 kB/s agar lalu lintas kecil tidak terlihat seperti lonjakan.
+    const max = Math.max(20_000, ...down, ...up);
     const step = w / (N - 1);
-    const off = (N - vals.length) * step;
-    return vals.map((v, i) => `${i ? "L" : "M"}${(off + i * step).toFixed(1)} ${(h - 2 - (v / max) * (h - 6)).toFixed(1)}`).join("");
+    return vals.map((v, i) => `${i ? "L" : "M"}${(i * step).toFixed(1)} ${(h - 2 - (v / max) * (h - 6)).toFixed(1)}`).join("");
   }
 
   const R = 27;
@@ -113,7 +117,7 @@
               stroke-dashoffset={C * (1 - Math.min(100, g.pct) / 100)}
             />
           </svg>
-          <span class="pct tnum">{Math.round(g.pct)}<small>%</small></span>
+          <span class="pct tnum"><span>{Math.round(g.pct)}<small>%</small></span></span>
         </div>
         <span class="glabel">{tr(g.label)}</span>
         <span class="gdetail tnum">{tr(g.detail)}</span>
@@ -137,11 +141,9 @@
             <stop offset="1" stop-color="#40c8e0" stop-opacity="0" />
           </linearGradient>
         </defs>
-        {#if down.length > 1}
-          <path d="{spark(down, 400, 40)}L400 40L{((N - down.length) * 400) / (N - 1)} 40Z" fill="url(#nd)" />
-          <path d={spark(down, 400, 40)} class="ln d" />
-          <path d={spark(up, 400, 40)} class="ln u" />
-        {/if}
+        <path d="{spark(down, 400, 40)}L400 40L0 40Z" fill="url(#nd)" />
+        <path d={spark(down, 400, 40)} class="ln d" />
+        <path d={spark(up, 400, 40)} class="ln u" />
       </svg>
     </div>
   {/if}
@@ -175,6 +177,7 @@
   }
   .ring svg {
     transform: rotate(-90deg);
+    overflow: visible;
   }
   .track {
     fill: none;

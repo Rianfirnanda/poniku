@@ -8,6 +8,7 @@
   import { eyesCursor, watchCursor } from "./eyesCursor.svelte";
 
   let { size = 11, poke = true }: { size?: number; poke?: boolean } = $props();
+  const uid = $props.id();
 
   // Ukuran dasar tiap gaya mata (lebar dan tinggi relatif terhadap size).
   const DIMS = {
@@ -25,6 +26,8 @@
   const padY = 4;
   const W = $derived(ew * 2 + gap + padX * 2);
   const H = $derived(Math.max(eh, Math.round(size)) + padY * 2);
+  // Tebal lengkung mata senang, dibatasi supaya mata yang lebar tidak menyatu.
+  const arcStroke = $derived(Math.min(size * 0.28, Math.max(1.6, Math.max(ew, size * 0.62) * 0.42)));
 
   const LX = new Phys(0, 260, 24, 0.002);
   const LY = new Phys(0, 260, 24, 0.002);
@@ -159,7 +162,7 @@
 
   function spiral(cx: number, cy: number, r: number) {
     let d = "";
-    const turns = 2.4;
+    const turns = 2;
     const n = 28;
     for (let i = 0; i <= n; i++) {
       const t = i / n;
@@ -184,7 +187,8 @@
     // Kelopak: mata kantuk/fokus/bosan tetap menempel ke garis bawah, bukan mengecil ke tengah.
     const bottom = cy + full / 2;
     const y = LID.x < 0.98 ? bottom - h : cy - h / 2;
-    const arcW = Math.max(ew * 0.62, 3.4);
+    // Sisakan jarak minimal 2px di antara kedua lengkung.
+    const arcW = Math.min(Math.max(ew * 0.62, 3.4), (ew + gap - arcStroke) / 2 - 1);
     const arcH = Math.max(eh, size * 0.7);
     const arc = `M${cx - arcW} ${cy + arcH * 0.14}Q${cx} ${cy - arcH * 0.5} ${cx + arcW} ${cy + arcH * 0.14}`;
     const k = (Math.max(ew, size * 0.62) * 1.15) / 10;
@@ -217,7 +221,7 @@
       hap: shut,
       heartA: HEART.x,
       dizzy: DIZZY.x,
-      spiral: spiral(cx, cy, Math.max(ew, eh, size * 0.6) * 0.55),
+      spiral: spiral(cx, cy, Math.max(ew, eh, size * 0.9) * 0.55),
       brow,
       browA: Math.min(1, Math.abs(b) * 1.4) * (1 - gone),
       pr,
@@ -233,6 +237,7 @@
 </script>
 
 {#if store.settings.mascot === "eyes"}
+  <span class="eyes-box">
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <svg
     bind:this={svg}
@@ -255,7 +260,15 @@
     {/if}
     {#each [L, R] as e, i (i)}
       {#if e.show > 0.02}
-        <g opacity={e.show}>
+        {@const cut = e.browA > 0.02 && look !== "line"}
+        {#if cut}
+          <!-- Alis memotong bentuk mata (bukan menimpanya) supaya bersih di latar apa pun. -->
+          <mask id="{uid}-alis-{i}" maskUnits="userSpaceOnUse" x={-W} y={-H} width={W * 3} height={H * 3}>
+            <rect x={-W} y={-H} width={W * 3} height={H * 3} fill="#fff" />
+            <path d={e.brow} fill="#000" opacity={e.browA} />
+          </mask>
+        {/if}
+        <g opacity={e.show} mask={cut ? `url(#${uid}-alis-${i})` : undefined}>
           {#if look === "round"}
             <rect x={e.x} y={e.y} width={e.w} height={e.h} rx={e.rx} class="pill" />
             {#if e.pr > 0.6}<circle cx={e.px} cy={e.py} r={e.pr} class="pupil" />{/if}
@@ -271,13 +284,10 @@
           {:else}
             <rect x={e.x} y={e.y} width={e.w} height={e.h} rx={e.rx} class="pill" />
           {/if}
-          {#if e.browA > 0.02 && look !== "line"}
-            <path d={e.brow} class="lid" opacity={e.browA} />
-          {/if}
         </g>
       {/if}
       {#if e.hap > 0.02}
-        <path d={e.arc} class="arc" stroke-width={Math.max(1.6, Math.max(ew, size * 0.62) * 0.42)} opacity={e.hap * (1 - e.heartA) * (1 - e.dizzy)} />
+        <path d={e.arc} class="arc" stroke-width={arcStroke} opacity={e.hap * (1 - e.heartA) * (1 - e.dizzy)} />
       {/if}
       {#if e.heartA > 0.02}
         <path d={e.heart} class="heart" opacity={e.heartA} transform-origin="{e.cx} {H / 2}" style:scale={0.6 + 0.4 * e.heartA} />
@@ -290,9 +300,15 @@
   {#if mood === "sleepy" && size >= 10 && !store.settings.reduceMotion}
     <span class="zzz" aria-hidden="true"><i>z</i><i>z</i></span>
   {/if}
+  </span>
 {/if}
 
 <style>
+  .eyes-box {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+  }
   .eyes {
     display: block;
     flex: none;
@@ -323,13 +339,10 @@
   .shine {
     fill: #fff;
   }
-  .lid {
-    fill: var(--body);
-  }
   .spiral {
     fill: none;
     stroke: rgb(var(--ink));
-    stroke-width: 1.5;
+    stroke-width: 1.4;
     stroke-linecap: round;
     animation: spin 0.9s linear infinite;
   }
@@ -346,20 +359,24 @@
   .heart {
     fill: #ff5c8a;
   }
+  /* Huruf z melayang di atas mata kanan tanpa menggeser isi di sebelahnya. */
   .zzz {
-    position: relative;
+    position: absolute;
+    right: 0;
+    top: 0;
     width: 0;
     height: 0;
-    align-self: flex-start;
+    pointer-events: none;
   }
   .zzz i {
     position: absolute;
-    left: -2px;
-    top: -6px;
+    left: -4px;
+    top: -3px;
+    line-height: 1;
     font-style: normal;
-    font-size: 8px;
+    font-size: 7.5px;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.7);
+    color: rgb(var(--ink) / 0.7);
     animation: z 2.6s ease-out infinite;
     opacity: 0;
   }
@@ -369,14 +386,14 @@
   @keyframes z {
     0% {
       opacity: 0;
-      transform: translate(0, 6px) scale(0.6);
+      transform: translate(0, 3px) scale(0.6);
     }
     25% {
       opacity: 0.9;
     }
     100% {
       opacity: 0;
-      transform: translate(7px, -6px) scale(1.15);
+      transform: translate(4px, -3px) scale(1.05);
     }
   }
 </style>

@@ -127,8 +127,8 @@
             <div class="einfo">
               <div class="etitle">{e.title}</div>
               <div class="emeta tnum">
-                {when(e)}
-                {#if e.location}<span class="loc"><MapPin size={10} strokeWidth={2.4} />{e.location}</span>{/if}
+                <span class="etime">{when(e)}</span>
+                {#if e.location}<span class="loc"><MapPin size={10} strokeWidth={2.4} /><span>{e.location}</span></span>{/if}
               </div>
             </div>
           </li>
@@ -142,7 +142,7 @@
   .cal {
     display: flex;
     gap: 18px;
-    padding: 0 20px;
+    padding: 0 16px;
   }
   .month {
     flex: none;
@@ -268,6 +268,8 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+    padding-bottom: 12px;
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent);
   }
   li {
     display: flex;
@@ -283,6 +285,7 @@
     background: #ff375f;
   }
   .einfo {
+    flex: 1;
     min-width: 0;
   }
   .etitle {
@@ -298,11 +301,20 @@
     font-size: 11.5px;
     color: var(--text-2);
   }
+  .etime {
+    flex: none;
+    white-space: nowrap;
+  }
   .loc {
     display: inline-flex;
     align-items: center;
     gap: 3px;
     min-width: 0;
+  }
+  .loc :global(svg) {
+    flex: none;
+  }
+  .loc span {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

@@ -993,8 +993,13 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
     font-size: 12px;
     color: var(--text-2);
+    overflow-wrap: anywhere;
+  }
+  .status :global(svg) {
+    flex: none;
   }
   .status[data-state="ok"] {
     color: #248a3d;

@@ -31,7 +31,7 @@ body {
   font-size: 13px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
-  font-feature-settings: "cv11", "ss01", "ss03";
+  font-feature-settings: var(--font-features, "cv11", "ss01", "ss03");
   text-rendering: optimizeLegibility;
 }
 

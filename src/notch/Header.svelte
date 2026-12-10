@@ -12,11 +12,12 @@
   import Eyes from "./Eyes.svelte";
   import type { Component } from "svelte";
 
-  let { title = "", hue = "#fff", icon }: { title?: string; hue?: string; icon?: Component } = $props();
+  let { title = "", hue = "#fff", icon, compact = false }: { title?: string; hue?: string; icon?: Component; compact?: boolean } = $props();
 
   const now = $derived(new Date(store.now));
   const date = $derived(
-    new Intl.DateTimeFormat(locale(), { weekday: "short", day: "numeric", month: "short", year: "numeric" })
+    // Halaman sempit tidak menampilkan tahun, supaya judul di kiri tidak terpotong.
+    new Intl.DateTimeFormat(locale(), { weekday: "short", day: "numeric", month: "short", year: compact ? undefined : "numeric" })
       .format(now)
       .replace(",", ""),
   );
@@ -105,11 +106,11 @@
 <style>
   .hdr {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
     column-gap: 10px;
     align-items: center;
     height: 34px;
-    padding: 0 12px 0 13px;
+    padding: 0 16px;
   }
   .left {
     display: flex;
@@ -191,6 +192,8 @@
     display: flex;
     justify-content: flex-end;
     gap: 2px;
+    /* Tombol punya ruang di sekeliling ikon; geser agar ikon terakhir sejajar dengan isi halaman. */
+    margin-right: -5.5px;
   }
   .hbtn {
     display: grid;

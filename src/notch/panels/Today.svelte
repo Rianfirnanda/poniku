@@ -140,7 +140,7 @@
   .today {
     display: flex;
     gap: 14px;
-    padding: 0 18px;
+    padding: 0 16px;
   }
   .todo-col {
     flex: 1;
@@ -289,7 +289,7 @@
 
   .side {
     flex: none;
-    width: 200px;
+    width: 214px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -304,7 +304,8 @@
     box-shadow: inset 0 0 0 0.5px rgba(255, 159, 10, 0.3);
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
+    padding: 10px;
   }
   .pomo-right {
     flex: 1;
@@ -322,10 +323,12 @@
     width: 100%;
   }
   .pomo-modes button {
-    flex: 1;
+    flex: 1 1 auto;
+    padding: 0 4px;
+    white-space: nowrap;
     height: 22px;
     border-radius: 6px;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 550;
     color: var(--text-2);
     transition: all 0.2s;

@@ -140,7 +140,7 @@
       <span class="oicon"><ScanText size={20} strokeWidth={2} /></span>
       <div class="otext">
         <div class="otitle">{tr("Salin teks dari mana saja di layar")}</div>
-        <div class="osub">{tr("Pilih area, teksnya langsung tersalin. Dibaca di laptop ini, tanpa internet.")}{#if ocrKeys} {tr("Pintasan:")} {ocrKeys.replace("Spasi", tr("Spasi"))}{/if}</div>
+        <div class="osub">{tr("Pilih area, teksnya langsung tersalin. Dibaca di laptop ini, tanpa internet.")}{#if ocrKeys}{" "}{tr("Pintasan:")} {ocrKeys.replace("Spasi", tr("Spasi"))}{/if}</div>
       </div>
       {#if store.ocrBusy}
         <button class="btn" onclick={cancelOcr}><LoaderCircle size={12} class="spin" /> {tr("Batal")}</button>
@@ -165,7 +165,7 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 0 20px;
+    padding: 0 16px;
   }
   .sub-tabs {
     display: flex;

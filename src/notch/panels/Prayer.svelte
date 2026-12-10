@@ -100,7 +100,7 @@
 
 <style>
   .prayer {
-    padding: 0 20px;
+    padding: 0 16px;
   }
   .top {
     display: flex;

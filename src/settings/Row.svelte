@@ -38,6 +38,8 @@
     font-size: 11.5px;
     color: var(--text-2);
     margin-top: 1px;
+    /* Alamat file yang panjang dipatahkan, jangan sampai menimpa tombol. */
+    overflow-wrap: anywhere;
   }
   .ctl {
     display: flex;

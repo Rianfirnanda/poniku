@@ -5,9 +5,14 @@ const mq = typeof window !== "undefined" ? window.matchMedia("(prefers-color-sch
 export const system = $state({ dark: mq?.matches ?? true });
 mq?.addEventListener("change", (e) => (system.dark = e.matches));
 
+/** Fitur huruf khusus: varian Inter, dan angka sejajar untuk Georgia (bawaannya naik-turun). */
+const FEATURES: Partial<Record<FontId, string>> = { inter: '"cv11", "ss01", "ss03"', serif: '"lnum"' };
+
 /** Pasang jenis huruf pilihan ke seluruh jendela. */
 export function applyFont(id: FontId) {
-  document.documentElement.style.setProperty("--font", (FONTS[id] ?? FONTS.inter).stack);
+  const root = document.documentElement.style;
+  root.setProperty("--font", (FONTS[id] ?? FONTS.inter).stack);
+  root.setProperty("--font-features", FEATURES[id in FONTS ? id : "inter"] ?? "normal");
 }
 
 export function isLight(a: Appearance) {
