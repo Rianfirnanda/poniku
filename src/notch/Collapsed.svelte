@@ -64,7 +64,7 @@
           <MusicIcon size={11} strokeWidth={2.4} />
         {/if}
       </div>
-    {:else if store.settings.eyes}
+    {:else if store.settings.mascot === "eyes"}
       <span class="eyes-wrap" in:scale={{ start: 0.5, duration: 420, easing: backOut }}><Eyes size={13} poke={false} /></span>
     {:else}
       <span class="day" in:fade={{ duration: 200 }}>{day}</span>

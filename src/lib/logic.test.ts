@@ -211,3 +211,16 @@ describe("kalender iCal", () => {
     expect(g.has(dayKey(new Date(2026, 11, 2)))).toBe(false);
   });
 });
+
+describe("tema poni", () => {
+  it("bawaan memakai mata", () => {
+    expect(normalize({}).mascot).toBe("eyes");
+  });
+  it("pengguna lama yang mematikan mata mendapat poni polos", () => {
+    expect(normalize({ eyes: false }).mascot).toBe("none");
+  });
+  it("pilihan tersimpan dipertahankan, nilai rusak kembali ke bawaan", () => {
+    expect(normalize({ eyes: false, mascot: "cat" }).mascot).toBe("cat");
+    expect(normalize({ mascot: "naga" }).mascot).toBe("eyes");
+  });
+});

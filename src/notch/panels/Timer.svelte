@@ -9,6 +9,7 @@
   import {
     store,
     timerSet,
+    timerAdjust,
     timerToggle,
     timerReset,
     stopwatchToggle,
@@ -55,8 +56,7 @@
   const swText = $derived(sw(swMs));
 
   function adjust(min: number) {
-    if (store.timer.running) return;
-    timerSet(store.timer.remaining + min * 60_000);
+    timerAdjust(min * 60_000);
   }
 
   const R = 46;
@@ -104,14 +104,13 @@
         {#each PRESETS as p (p)}
           <button
             class="chip tnum"
-            class:sel={!store.timer.running && store.timer.total === p * 60_000}
-            disabled={store.timer.running}
+            class:sel={store.timer.total === p * 60_000}
             onclick={() => timerSet(p * 60_000)}>{p}m</button
           >
         {/each}
       </div>
       <div class="ctl">
-        <button class="mini" title="Kurangi 1 menit" disabled={store.timer.running} onclick={() => adjust(-1)}><Minus size={14} strokeWidth={2.4} /></button>
+        <button class="mini" title="Kurangi 1 menit" onclick={() => adjust(-1)}><Minus size={14} strokeWidth={2.4} /></button>
         <button class="go" onclick={timerToggle}>
           {#if store.timer.running}<Pause size={15} fill="currentColor" strokeWidth={1.5} /> Jeda{:else}<Play
               size={15}
@@ -119,7 +118,7 @@
               strokeWidth={1.5}
             /> Mulai{/if}
         </button>
-        <button class="mini" title="Tambah 1 menit" disabled={store.timer.running} onclick={() => adjust(1)}><Plus size={14} strokeWidth={2.4} /></button>
+        <button class="mini" title="Tambah 1 menit" onclick={() => adjust(1)}><Plus size={14} strokeWidth={2.4} /></button>
         <button class="mini" title="Ulang" onclick={timerReset}><RotateCcw size={13} strokeWidth={2.4} /></button>
       </div>
     {:else}

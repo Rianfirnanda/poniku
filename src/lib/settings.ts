@@ -1,6 +1,18 @@
 import { loadJson, saveJson } from "./api";
 
 export type Theme = "macos" | "black" | "artwork";
+export type Mascot = "eyes" | "spider" | "cat" | "bat" | "robot" | "ghost" | "none";
+
+/** Tema poni: tokoh kecil yang hidup di poni. */
+export const MASCOTS: { id: Mascot; label: string; sub: string }[] = [
+  { id: "eyes", label: "Mata", sub: "Sepasang mata di dalam poni" },
+  { id: "spider", label: "Laba-laba", sub: "Bergelantungan di benang" },
+  { id: "cat", label: "Kucing", sub: "Berpegangan di tepi poni" },
+  { id: "bat", label: "Kelelawar", sub: "Tidur terbalik, bangun saat disentuh" },
+  { id: "robot", label: "Robot", sub: "Menggantung dengan satu tangan" },
+  { id: "ghost", label: "Hantu", sub: "Mengintip dari balik poni" },
+  { id: "none", label: "Polos", sub: "Tanpa tokoh" },
+];
 export type Accent = "blue" | "purple" | "pink" | "red" | "orange" | "yellow" | "green" | "graphite";
 
 export interface Place {
@@ -32,8 +44,10 @@ export interface Settings {
   waterGoal: number;
   focusMin: number;
   breakMin: number;
-  /** Mata kecil yang hidup di poni. */
+  /** Mata kecil yang hidup di poni (lama, kini diganti oleh mascot). */
   eyes: boolean;
+  /** Tema poni: tokoh yang hidup di poni. */
+  mascot: Mascot;
   /** Halaman yang disembunyikan dari poni. */
   hiddenPages: string[];
 }
@@ -60,6 +74,7 @@ export const DEFAULT_SETTINGS: Settings = {
   focusMin: 25,
   breakMin: 5,
   eyes: true,
+  mascot: "eyes",
   hiddenPages: [],
 };
 
@@ -121,6 +136,10 @@ export function normalize(raw: unknown): Settings {
   if (typeof s.aiModel !== "string" || !s.aiModel.trim()) s.aiModel = DEFAULT_SETTINGS.aiModel;
   if (typeof s.icalUrl !== "string") s.icalUrl = "";
   if (typeof s.eyes !== "boolean") s.eyes = true;
+  // Pengguna lama yang mematikan mata mendapat poni polos.
+  const rawMascot = raw && typeof raw === "object" ? (raw as Partial<Settings>).mascot : undefined;
+  if (rawMascot === undefined && s.eyes === false) s.mascot = "none";
+  if (!MASCOTS.some((m) => m.id === s.mascot)) s.mascot = "eyes";
   if (!Array.isArray(s.hiddenPages)) s.hiddenPages = [];
   s.hiddenPages = s.hiddenPages.filter((p) => typeof p === "string" && p !== "music");
   return s;

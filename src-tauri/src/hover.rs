@@ -23,6 +23,8 @@ pub struct HitRect {
 
 pub struct HoverState {
     pub rect: Mutex<HitRect>,
+    /// Area tokoh maskot di bawah poni: bisa diklik, tetapi tidak membuka poni.
+    pub mascot: Mutex<Option<HitRect>>,
     pub ready: AtomicBool,
     pub user_hidden: AtomicBool,
     pub hide_fullscreen: AtomicBool,
@@ -32,6 +34,7 @@ impl Default for HoverState {
     fn default() -> Self {
         Self {
             rect: Mutex::new(HitRect { x: (WIN_W - 220.0) / 2.0, y: 0.0, w: 220.0, h: 34.0 }),
+            mascot: Mutex::new(None),
             ready: AtomicBool::new(false),
             user_hidden: AtomicBool::new(false),
             hide_fullscreen: AtomicBool::new(true),
@@ -44,6 +47,17 @@ pub fn set_hit_rect(state: State<HoverState>, rect: HitRect) {
     if let Ok(mut r) = state.rect.lock() {
         *r = rect;
     }
+}
+
+#[tauri::command]
+pub fn set_mascot_rect(state: State<HoverState>, rect: Option<HitRect>) {
+    if let Ok(mut r) = state.mascot.lock() {
+        *r = rect;
+    }
+}
+
+fn contains(r: &HitRect, x: f64, y: f64, pad: f64) -> bool {
+    x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad
 }
 
 #[tauri::command]
@@ -62,6 +76,7 @@ pub fn start(app: AppHandle) {
 
 fn run(app: AppHandle) {
     let mut last_inside = false;
+    let mut last_mascot = false;
     let mut shown = false;
     let mut tick: u64 = 0;
     let mut fullscreen = false;
@@ -96,25 +111,32 @@ fn run(app: AppHandle) {
             win::keep_topmost(h);
         }
 
-        let inside = if shown {
+        let (inside, on_mascot) = if shown {
             match (win::cursor(), win::window_rect(h), st.rect.lock().ok().map(|r| *r)) {
                 (Some((cx, cy)), Some(wr), Some(r)) => {
                     let s = win::scale_for(h);
                     let lx = (cx - wr.left) as f64 / s;
                     let ly = (cy - wr.top) as f64 / s;
                     let pad = 3.0;
-                    lx >= r.x - pad && lx <= r.x + r.w + pad && ly >= r.y - 40.0 && ly <= r.y + r.h + pad
+                    let inside = lx >= r.x - pad && lx <= r.x + r.w + pad && ly >= r.y - 40.0 && ly <= r.y + r.h + pad;
+                    let m = st.mascot.lock().ok().and_then(|m| *m);
+                    let on_mascot = !inside && m.is_some_and(|m| contains(&m, lx, ly, 2.0));
+                    (inside, on_mascot)
                 }
-                _ => false,
+                _ => (false, false),
             }
         } else {
-            false
+            (false, false)
         };
 
-        win::enforce_style(h, !inside);
+        win::enforce_style(h, !(inside || on_mascot));
         if inside != last_inside {
             let _ = app.emit_to("main", "pointer", inside);
             last_inside = inside;
+        }
+        if on_mascot != last_mascot {
+            let _ = app.emit_to("main", "mascot-pointer", on_mascot);
+            last_mascot = on_mascot;
         }
     }
 }

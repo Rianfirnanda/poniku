@@ -4,7 +4,7 @@
   import { onMount } from "svelte";
   import { Phys } from "./spring.svelte";
   import { store, react } from "./state.svelte";
-  import { askState } from "./panels/askState.svelte";
+  import { currentMood, nextPoke } from "./mood";
   import { eyesCursor, watchCursor } from "./eyesCursor.svelte";
 
   let { size = 11, poke = true }: { size?: number; poke?: boolean } = $props();
@@ -26,16 +26,7 @@
   const HEART = new Phys(0, 220, 17, 0.003);
   const SC = new Phys(1, 320, 13, 0.002);
 
-  const playing = $derived(!!store.media?.present && store.media.playing);
-  const hour = $derived(new Date(store.now).getHours());
-  const mood = $derived.by(() => {
-    if (store.react) return store.react.kind;
-    if (askState.busy) return "think";
-    if (store.pomo.running || store.timer.running || store.stopwatch.running) return "focus";
-    if (playing) return "vibe";
-    if (hour >= 23 || hour < 5) return "sleepy";
-    return "idle";
-  });
+  const mood = $derived(currentMood());
 
   // Senyum singkat berkala saat musik diputar.
   let squint = $state(false);
@@ -87,10 +78,7 @@
 
   function onPoke() {
     if (!poke) return;
-    const order = ["happy", "wink", "love", "surprised"] as const;
-    const cur = store.react?.kind;
-    const i = cur ? (order.indexOf(cur) + 1) % order.length : 0;
-    react(order[i], 1800);
+    react(nextPoke(), 1800);
   }
 
   onMount(() => {
@@ -168,7 +156,7 @@
   const R = $derived(eye(1));
 </script>
 
-{#if store.settings.eyes}
+{#if store.settings.mascot === "eyes"}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <svg
     bind:this={svg}

@@ -8,6 +8,7 @@
   import Pause from "@lucide/svelte/icons/pause";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Droplet from "@lucide/svelte/icons/droplet";
+  import ListChecks from "@lucide/svelte/icons/list-checks";
   import { mmss, todayKey } from "../../lib/format";
   import { store, saveTodos, addWater, pomoToggle, pomoReset } from "../state.svelte";
 
@@ -51,7 +52,7 @@
     <div class="head">
       {#if store.todos.length}<span class="big tnum">{doneCount}<span class="of">/{store.todos.length}</span></span>{/if}
       <span class="count">
-        {#if store.todos.length === 0}Belum ada tugas hari ini{:else if left === 0}Semua tugas selesai{:else}tugas selesai hari ini{/if}
+        {#if store.todos.length === 0}Tugas hari ini{:else if left === 0}Semua tugas selesai{:else}tugas selesai hari ini{/if}
       </span>
     </div>
 
@@ -66,6 +67,12 @@
       <input bind:value={draft} placeholder="Tambah tugas, lalu Enter" maxlength="200" />
     </form>
 
+    {#if store.todos.length === 0}
+      <div class="empty" in:fade={{ duration: 200 }}>
+        <span class="eico"><ListChecks size={16} strokeWidth={2} /></span>
+        <span>Belum ada tugas. Tulis satu di atas, lalu tekan Enter.</span>
+      </div>
+    {/if}
     <ul class="list scroll">
       {#each sorted as t (t.id)}
         <li class:done={t.done} animate:flip={{ duration: 300 }} in:fly={{ y: -6, duration: 200 }} out:fade={{ duration: 120 }}>
@@ -194,6 +201,29 @@
   }
   .add input::placeholder {
     color: var(--text-3);
+  }
+  .empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    font-size: 12px;
+    line-height: 1.4;
+    color: rgba(255, 255, 255, 0.5);
+  }
+  .eico {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    color: #ff9f0a;
+    background: rgba(255, 159, 10, 0.14);
   }
   .list {
     list-style: none;

@@ -1,5 +1,5 @@
 import { invoke, listen, loadJson, saveJson } from "../lib/api";
-import { DEFAULT_SETTINGS, normalize, type Settings } from "../lib/settings";
+import { DEFAULT_SETTINGS, MASCOTS, normalize, saveSettings, type Settings } from "../lib/settings";
 import { cleanTrack, findLyrics, type Lyrics } from "../lib/lyrics";
 import { extractPalette } from "../lib/color";
 import { todayKey } from "../lib/format";
@@ -247,9 +247,29 @@ function pomoTick() {
 
 /* ---------- Timer & stopwatch ---------- */
 
+/** Pasang durasi baru. Bila timer sedang berjalan, langsung mulai ulang dengan durasi itu. */
+/** Ganti tokoh poni ke berikutnya dan simpan. */
+export function cycleMascot() {
+  const list = MASCOTS.map((m) => m.id);
+  const next = list[(list.indexOf(store.settings.mascot) + 1) % list.length];
+  store.settings = { ...store.settings, mascot: next, eyes: next === "eyes" };
+  saveSettings($state.snapshot(store.settings) as Settings).catch(() => {});
+  react("happy", 1200);
+  return MASCOTS.find((m) => m.id === next)!;
+}
+
 export function timerSet(ms: number) {
   const v = Math.max(1000, Math.min(24 * 3_600_000, ms));
-  store.timer = { running: false, endsAt: 0, remaining: v, total: v };
+  const run = store.timer.running;
+  store.timer = { running: run, endsAt: run ? Date.now() + v : 0, remaining: v, total: v };
+}
+
+/** Tambah atau kurangi waktu tanpa menghentikan timer. */
+export function timerAdjust(deltaMs: number) {
+  const t = store.timer;
+  if (!t.running) return timerSet(t.remaining + deltaMs);
+  const left = Math.max(1000, Math.min(24 * 3_600_000, t.endsAt - Date.now() + deltaMs));
+  store.timer = { ...t, endsAt: Date.now() + left, total: Math.max(left, t.total + deltaMs) };
 }
 
 export function timerToggle() {

@@ -356,6 +356,7 @@ pub fn run() {
         .manage(HotkeyStatus::default())
         .invoke_handler(tauri::generate_handler![
             hover::set_hit_rect,
+            hover::set_mascot_rect,
             hover::notch_ready,
             hover::set_hide_fullscreen,
             media::media_cmd,

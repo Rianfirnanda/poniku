@@ -22,6 +22,7 @@
     ACCENTS,
     DEFAULT_SETTINGS,
     LANGUAGES,
+    MASCOTS,
     normalize,
     saveSettings,
     type Accent,
@@ -37,6 +38,7 @@
   import Toggle from "./Toggle.svelte";
   import Row from "./Row.svelte";
   import Stepper from "./Stepper.svelte";
+  import MascotPreview from "./MascotPreview.svelte";
   import { PAGES } from "../notch/pages";
 
   type Section = "general" | "look" | "ai" | "prayer" | "calendar" | "focus" | "keys" | "about";
@@ -75,6 +77,7 @@
     const hash = location.hash.replace("#", "") as Section;
     if (sections.some((x) => x.id === hash)) section = hash;
     let off: (() => void) | undefined;
+    let offData: (() => void) | undefined;
     (async () => {
       s = normalize(await invoke("load_json", { name: "settings" }).catch(() => null));
       loaded = true;
@@ -84,10 +87,22 @@
       off = await listen<string>("settings-section", (e) => {
         if (sections.some((x) => x.id === e.payload)) section = e.payload as Section;
       });
+      // Tokoh bisa diganti langsung dari poni (klik kanan); ikuti tanpa menimpa isian lain.
+      offData = await listen<{ name: string; value: unknown }>("data-changed", (e) => {
+        if (e.payload.name !== "settings") return;
+        const n = normalize(e.payload.value);
+        if (n.mascot !== s.mascot) {
+          s.mascot = n.mascot;
+          s.eyes = n.eyes;
+        }
+      });
       requestAnimationFrame(() => invoke("show_window").catch(() => {}));
       refreshKey();
     })();
-    return () => off?.();
+    return () => {
+      off?.();
+      offData?.();
+    };
   });
 
   /* ---------- Umum ---------- */
@@ -297,6 +312,27 @@
             </div>
           {:else if section === "look"}
             <h1>Tampilan</h1>
+            <h2 class="first">Tema poni</h2>
+            <p class="hint">Pilih tokoh yang tinggal di poni. Klik tokohnya untuk menyapa, seret untuk menariknya, klik kanan untuk ganti tokoh.</p>
+            <div class="mascots">
+              {#each MASCOTS as m (m.id)}
+                <button
+                  class="mascot"
+                  class:on={s.mascot === m.id}
+                  aria-pressed={s.mascot === m.id}
+                  onclick={() => {
+                    s.mascot = m.id;
+                    s.eyes = m.id === "eyes";
+                    save();
+                  }}
+                >
+                  <MascotPreview kind={m.id} active={s.mascot === m.id} />
+                  <div class="tlabel">{m.label}</div>
+                  <div class="tsub">{m.sub}</div>
+                </button>
+              {/each}
+            </div>
+            <h2>Gaya</h2>
             <div class="themes">
               {#each themes as t (t.id)}
                 <button
@@ -344,9 +380,6 @@
               </Row>
               <Row label="Kurangi gerakan" sub="Matikan animasi pegas dan transisi.">
                 <Toggle label="Kurangi gerakan" bind:checked={s.reduceMotion} onchange={save} />
-              </Row>
-              <Row label="Mata di poni" sub="Berkedip, melirik ke kursor, dan berekspresi mengikuti suasana.">
-                <Toggle label="Mata di poni" bind:checked={s.eyes} onchange={save} />
               </Row>
             </div>
             <h2>Halaman di poni</h2>
@@ -810,6 +843,43 @@
     font-weight: 600;
   }
 
+  h2.first {
+    margin-top: -4px;
+  }
+  .hint {
+    font-size: 11.5px;
+    color: var(--text-3);
+    margin: -4px 0 10px 4px;
+    line-height: 1.45;
+  }
+  .mascots {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .mascot {
+    text-align: center;
+    padding: 0;
+    border-radius: 14px;
+  }
+  .mascot :global(.pv) {
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+    transition:
+      outline-color 0.2s,
+      transform 0.3s var(--spring, ease);
+  }
+  .mascot:hover :global(.pv) {
+    transform: translateY(-2px);
+  }
+  .mascot.on :global(.pv) {
+    outline-color: var(--accent);
+  }
+  .mascot .tsub {
+    line-height: 1.3;
+    padding: 0 2px;
+  }
   .themes {
     display: grid;
     grid-template-columns: repeat(3, 1fr);

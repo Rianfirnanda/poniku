@@ -4,8 +4,9 @@
   import Pin from "@lucide/svelte/icons/pin";
   import Settings2 from "@lucide/svelte/icons/settings-2";
   import Zap from "@lucide/svelte/icons/zap";
+  import Smile from "@lucide/svelte/icons/smile";
   import { openSettings } from "../lib/api";
-  import { store } from "./state.svelte";
+  import { store, cycleMascot, showToast } from "./state.svelte";
   import Bars from "./ui/Bars.svelte";
   import Eyes from "./Eyes.svelte";
   import type { Component } from "svelte";
@@ -68,11 +69,23 @@
         {#if store.battery?.charging}<span class="bolt"><Zap size={7} strokeWidth={3} fill="currentColor" /></span>{/if}
       </span>
     {/if}
-    <span class="date">{date}</span>
-    <b class="time tnum">{time}</b>
+    <button class="when" title="Buka Kalender" onclick={() => (store.panel = "calendar")}>
+      <span class="date">{date}</span>
+      <b class="time tnum">{time}</b>
+    </button>
   </div>
 
   <div class="right">
+    <button
+      class="hbtn"
+      title="Ganti tokoh poni"
+      onclick={() => {
+        const m = cycleMascot();
+        showToast({ icon: "check", title: `Tema poni: ${m.label}`, body: m.sub, tone: "accent" }, 1800);
+      }}
+    >
+      <Smile size={13} strokeWidth={2.2} />
+    </button>
     <button
       class="hbtn"
       class:on={store.pinned}
@@ -142,6 +155,20 @@
     display: grid;
     place-items: center;
     color: var(--green);
+  }
+  .when {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 24px;
+    padding: 0 8px;
+    margin: 0 -8px;
+    border-radius: 8px;
+    font: inherit;
+    transition: background 0.15s;
+  }
+  .when:hover {
+    background: rgba(255, 255, 255, 0.08);
   }
   .date {
     color: rgba(255, 255, 255, 0.86);

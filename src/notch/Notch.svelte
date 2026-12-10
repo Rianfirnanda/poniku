@@ -4,8 +4,6 @@
   import { quintOut } from "svelte/easing";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { getCurrentWebview } from "@tauri-apps/api/webview";
-  import ChevronLeft from "@lucide/svelte/icons/chevron-left";
-  import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import { invoke, listen } from "../lib/api";
   import { ACCENTS } from "../lib/settings";
   import { fileName } from "../lib/format";
@@ -31,6 +29,8 @@
   import Notes from "./panels/Notes.svelte";
   import System from "./panels/System.svelte";
   import Mirror from "./panels/Mirror.svelte";
+  import { auditLayout } from "./audit";
+  import Mascot from "./mascots/Mascot.svelte";
 
   const WIN_W = 760;
   const WIN_H = 620;
@@ -43,6 +43,8 @@
   let contentH = $state(180);
   let collapsedW = $state(170);
   let ready = $state(false);
+  // Latar wallpaper khusus peragaan, supaya rekaman tidak memuat isi layar pengguna.
+  let studio = $state(false);
   // Setelah ditutup dengan Esc, jangan buka lagi sampai kursor keluar dari poni.
   let suppressHover = $state(false);
 
@@ -135,6 +137,11 @@
     return { w, h, r, rt, dy, x0, path };
   });
 
+  // Maskot bergantung di tepi bawah poni, di bagian datar sebelah kanan.
+  const mascotKind = $derived(store.settings.mascot === "eyes" || store.settings.mascot === "none" ? null : store.settings.mascot);
+  const anchorX = $derived(CX + geo.w / 2 - Math.max(geo.r, 12) - 26);
+  const anchorY = $derived(geo.dy + geo.h - 1);
+
   // Area sentuh mengikuti bentuk tujuan, bukan bentuk yang sedang beranimasi.
   $effect(() => {
     const t = size;
@@ -162,16 +169,16 @@
   function pageIn(_n: Element, { d }: { d: number }) {
     if (store.settings.reduceMotion) return { duration: 0 };
     return {
-      duration: 460,
-      delay: 40,
+      duration: 380,
+      delay: 60,
       easing: quintOut,
       css: (t: number, u: number) =>
-        `opacity:${Math.min(1, t * 1.5)};transform:translateX(${u * d * 30}px) scale(${0.97 + t * 0.03});filter:blur(${u * 7}px)`,
+        `opacity:${Math.min(1, t * 1.6)};transform:translateX(${u * d * 22}px) scale(${0.98 + t * 0.02});filter:blur(${u * u * 4}px)`,
     };
   }
   function pageOut(_n: Element) {
     if (store.settings.reduceMotion) return { duration: 0 };
-    return { duration: 140, css: (t: number) => `opacity:${t};filter:blur(${(1 - t) * 4}px)` };
+    return { duration: 110, css: (t: number) => `opacity:${t * t};transform:translateX(${(t - 1) * dir * 14}px)` };
   }
 
   // Buka saat kursor menyentuh, tutup saat kursor pergi (kecuali sedang dipakai).
@@ -223,6 +230,14 @@
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
       e.preventDefault();
       go(e.key === "ArrowRight" ? 1 : -1);
+    } else if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      // Angka 1–9 langsung melompat ke halaman ke-n.
+      const list = visiblePages(store.settings.hiddenPages);
+      const p = list[Number(e.key) - 1];
+      if (p) {
+        e.preventDefault();
+        store.panel = p.id;
+      }
     }
   }
 
@@ -273,6 +288,40 @@
     store.lyricsStatus = "ok";
     await wait(1500);
     for (;;) {
+      // Giliran maskot: diam, poni terbuka (maskot ikut turun dan berayun), lalu tertutup lagi.
+      for (const k of ["spider", "cat", "bat", "robot", "ghost"] as const) {
+        store.settings = { ...store.settings, mascot: k };
+        await wait(2600);
+        invoke("log_js", { message: `maskot ${k}` }).catch(() => {});
+        // Uji sentuhan: klik (menyapa), lalu tarik ke kiri bawah dan lepas (berayun).
+        const hit = document.querySelector<HTMLElement>(".mascot .hit");
+        if (hit) {
+          const r = hit.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          invoke("log_js", { message: `maskot ${k} area ${r.left.toFixed(0)},${r.top.toFixed(0)} ${r.width.toFixed(0)}x${r.height.toFixed(0)}` }).catch(() => {});
+          const ev = (type: string, x: number, y: number) =>
+            hit.dispatchEvent(new PointerEvent(type, { button: 0, clientX: x, clientY: y, bubbles: true, pointerId: 7 }));
+          ev("pointerdown", cx, cy);
+          ev("pointerup", cx, cy);
+          await wait(1700);
+          ev("pointerdown", cx, cy);
+          for (let i = 1; i <= 12; i++) {
+            ev("pointermove", cx - i * 6, cy + i * 5);
+            await wait(30);
+          }
+          await wait(500);
+          ev("pointerup", cx - 72, cy + 60);
+          await wait(2200);
+        }
+        store.hovered = true;
+        await wait(1800);
+        store.hovered = false;
+        await wait(1600);
+        react("love", 1500);
+        await wait(1600);
+      }
+      store.settings = { ...store.settings, mascot: "eyes" };
       if (store.media) store.media = { ...store.media, playing: true, positionMs: 0, updatedMs: Date.now() };
       store.hovered = true;
       // Cermin dilewati agar kamera tidak menyala saat peragaan.
@@ -280,7 +329,8 @@
         store.panel = p;
         if (p === "timer" && !store.timer.running) timerToggle();
         await wait(1600);
-        invoke("log_js", { message: `ukuran ${p} ${W.x.toFixed(2)} ${H.x.toFixed(2)}` }).catch(() => {});
+        invoke("log_js", { message: `ukuran ${p} ${W.x.toFixed(2)} ${H.x.toFixed(2)} isi ${contentH}` }).catch(() => {});
+        for (const m of auditLayout(p)) invoke("log_js", { message: `audit ${m}` }).catch(() => {});
       }
       timerReset();
       store.panel = "music";
@@ -373,7 +423,10 @@
       ready = true;
       await tick();
       requestAnimationFrame(() => invoke("notch_ready").catch(() => {}));
-      if (demo) runDemo().catch(() => {});
+      if (demo) {
+        studio = true;
+        runDemo().catch(() => {});
+      }
     })();
     return () => {
       demoAlive = false;
@@ -391,6 +444,14 @@
   style:--accent={accent}
   style:--accent-ink={accentInk}
 >
+  {#if studio}<div class="studio" aria-hidden="true"></div>{/if}
+
+  {#if ready && mascotKind}
+    {#key mascotKind}
+      <Mascot kind={mascotKind} ax={anchorX} ay={anchorY} winW={WIN_W} winH={WIN_H} />
+    {/key}
+  {/if}
+
   <svg class="shape" class:lifted={mode !== "idle"} width={WIN_W} height={WIN_H} viewBox="0 0 {WIN_W} {WIN_H}" aria-hidden="true">
     <defs>
       <linearGradient id="rimGrad" x1="0" x2="1" y1="0" y2="0">
@@ -484,14 +545,10 @@
         {/if}
 
         {#if !askMode}
-          <div class="dots-wrap"><Dots /></div>
+          <div class="dots-wrap"><Dots ongo={go} /></div>
         {/if}
       </div>
 
-      {#if !askMode}
-        <button class="nav l" title="Halaman sebelumnya" onclick={() => go(-1)}><ChevronLeft size={15} strokeWidth={2.4} /></button>
-        <button class="nav r" title="Halaman berikutnya" onclick={() => go(1)}><ChevronRight size={15} strokeWidth={2.4} /></button>
-      {/if}
     </div>
   </div>
 </div>
@@ -501,6 +558,16 @@
     position: fixed;
     inset: 0;
     pointer-events: none;
+  }
+
+  .studio {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(60% 70% at 15% 20%, #ff9a6b 0%, transparent 60%),
+      radial-gradient(55% 60% at 85% 25%, #8a6dff 0%, transparent 60%),
+      radial-gradient(70% 60% at 50% 100%, #2f7cff 0%, transparent 65%),
+      linear-gradient(160deg, #3b2a6e, #1d2a5c);
   }
 
   /* Bentuk poni digambar sebagai satu lekukan hitam. */
@@ -699,36 +766,6 @@
   }
   .dots-wrap {
     padding: 2px 0 6px;
-  }
-
-  .nav {
-    position: absolute;
-    top: 50%;
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 32px;
-    margin-top: -6px;
-    border-radius: 8px;
-    color: rgba(255, 255, 255, 0.28);
-    opacity: 0;
-    transition:
-      opacity 0.2s ease,
-      color 0.15s ease,
-      background 0.15s ease;
-  }
-  .nav.l {
-    left: 2px;
-  }
-  .nav.r {
-    right: 2px;
-  }
-  .notch:hover .nav {
-    opacity: 1;
-  }
-  .nav:hover {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.07);
   }
 
   .inline-toast {

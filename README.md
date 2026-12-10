@@ -1,8 +1,22 @@
 # Poniku
 
-Poni hitam kecil di bagian atas layar Windows. Saat diam, poni menampilkan jam, lagu yang sedang diputar, baris lirik, atau hitung mundur Pomodoro. Arahkan kursor ke poni, poni akan melebar dengan animasi pegas: jam dan baterai di atas, halaman di tengah, dan titik halaman di bawah. Geser roda mouse atau tekan panah kiri dan kanan untuk berpindah halaman. Setiap halaman punya warna khasnya sendiri.
+Poni hitam kecil di bagian atas layar Windows. Saat diam, poni menampilkan jam, lagu yang sedang diputar, baris lirik, atau hitung mundur Pomodoro. Arahkan kursor ke poni, poni akan melebar dengan animasi pegas: jam dan baterai di atas, halaman di tengah, dan titik halaman di bawah. Geser roda mouse, tekan panah kiri dan kanan, atau klik panah kecil di samping titik halaman untuk berpindah halaman. Setiap halaman punya warna khasnya sendiri.
 
-Di poni juga hidup sepasang mata kecil. Mata ini berkedip, melirik ke arah kursor, tersenyum saat ada kabar baik, mengedip, dan berbinar saat Anda berfoto di Cermin. Saat musik diputar ia ikut bergoyang, saat Pomodoro atau timer berjalan ia terlihat fokus, dan lewat jam 11 malam ia mulai mengantuk.
+### Tema poni
+
+Pilih tokoh yang tinggal di poni: laba-laba merah yang bergelantungan di benang, kucing oranye yang berpegangan di tepi poni, kelelawar yang tidur terbalik, robot kecil yang menggantung dengan satu tangan, atau hantu yang mengintip dari balik poni. Semua tokoh digambar khusus untuk Poniku.
+
+![Tema poni: laba-laba, kucing, kelelawar, robot, hantu](docs/tema.png)
+
+Tokohnya hidup dan bisa diajak bermain:
+- **Klik** untuk menyapa. Tokoh membalas dengan balon kata dan ekspresi baru.
+- **Seret** untuk menariknya, lalu lepaskan. Tokoh akan berayun seperti bandul. Benang laba-laba bisa ditarik memanjang.
+- **Klik kanan** untuk berganti ke tokoh berikutnya, atau pakai tombol wajah tersenyum di bagian atas poni yang terbuka.
+- Tokoh ikut terayun saat poni melebar, melirik ke arah kursor, berkedip, dan menari saat musik diputar. Hantu malu bila didekati, dan kelelawar tidur di siang hari lalu bangun di malam hari.
+
+Tema bisa dipilih di Pengaturan > Tampilan > Tema poni, lengkap dengan pratinjau yang bergerak.
+
+Tema bawaannya adalah sepasang mata kecil di dalam poni. Mata ini berkedip, melirik ke arah kursor, tersenyum saat ada kabar baik, mengedip, dan berbinar saat Anda berfoto di Cermin. Saat musik diputar ia ikut bergoyang, saat Pomodoro atau timer berjalan ia terlihat fokus, dan lewat jam 11 malam ia mulai mengantuk.
 
 ![Mata di poni: biasa, senang, mengedip, berbinar](docs/mata.png)
 
@@ -20,8 +34,8 @@ Buka halaman [Releases](https://github.com/Rianfirnanda/poniku/releases/latest),
 
 | Berkas | Untuk |
 | --- | --- |
-| `Poniku_1.2.0_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
-| `Poniku_1.2.0_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
+| `Poniku_1.3.0_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
+| `Poniku_1.3.0_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
 
 Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah ada di Windows 11. Di Windows 10, pemasang akan mengunduhnya sendiri bila belum ada.
 
@@ -45,7 +59,7 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 
 ![Hari ini](docs/hari-ini.png)
 
-**Timer dan stopwatch.** Pilih 1 sampai 60 menit atau atur sendiri, lalu poni kecil menampilkan hitung mundurnya. Stopwatch lengkap dengan pencatat putaran.
+**Timer dan stopwatch.** Pilih 1 sampai 60 menit atau atur sendiri, lalu poni kecil menampilkan hitung mundurnya. Durasi bisa diganti atau ditambah semenit tanpa menghentikan timer. Stopwatch lengkap dengan pencatat putaran.
 
 ![Timer](docs/timer.png)
 
@@ -72,7 +86,7 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 - Shelf: seret berkas ke poni untuk disimpan sementara. Klik untuk membuka, atau tampilkan di foldernya.
 - Teks dari layar (OCR): pilih area di layar, teksnya langsung tersalin. Dibaca oleh Windows, tanpa internet.
 
-**Lainnya.** Tiga tema (macOS, Hitam, dan Warna sampul yang mengikuti warna album), delapan warna aksen, mata yang bisa dimatikan, halaman yang bisa disembunyikan, sembunyi otomatis saat aplikasi layar penuh, ikon di system tray, dan berjalan otomatis saat Windows menyala.
+**Lainnya.** Tiga tema (macOS, Hitam, dan Warna sampul yang mengikuti warna album), delapan warna aksen, enam tema tokoh (atau poni polos), halaman yang bisa disembunyikan, sembunyi otomatis saat aplikasi layar penuh, ikon di system tray, dan berjalan otomatis saat Windows menyala.
 
 ![Pengaturan](docs/pengaturan.png)
 
@@ -84,6 +98,8 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 | `Ctrl + Alt + O` | Salin teks dari layar |
 | `Esc` | Tutup poni |
 | `Kiri` / `Kanan` | Pindah halaman |
+| `1` sampai `9` | Lompat ke halaman ke-n |
+| Klik tanggal di poni | Buka Kalender |
 | Roda mouse di atas poni | Pindah halaman |
 
 Bila sebuah kombinasi sudah dipakai aplikasi lain, Poniku otomatis memakai cadangannya (`Ctrl + Alt + A` untuk Tanya, `Ctrl + Shift + O` untuk OCR). Pintasan yang aktif bisa dilihat di Pengaturan > Pintasan.
