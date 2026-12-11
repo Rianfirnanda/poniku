@@ -1,6 +1,6 @@
 [package]
 name = "cilukba"
-version = "1.7.0"
+version = "1.7.1"
 description = "Poni kecil yang hidup di bagian atas layar Windows"
 authors = ["Rianfirnanda"]
 license = "MIT"
