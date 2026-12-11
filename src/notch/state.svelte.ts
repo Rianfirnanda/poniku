@@ -108,6 +108,8 @@ class Store {
   hovered = $state(false);
   focused = $state(false);
   dragging = $state(false);
+  /** File dari Shelf sedang diseret ke aplikasi lain. */
+  draggingOut = $state(false);
   keyboard = $state(false);
   busy = $state(0);
   toast = $state<ToastData | null>(null);

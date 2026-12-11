@@ -241,6 +241,16 @@
     }
   });
 
+  // File sedang diseret keluar: menciut supaya tujuannya terlihat.
+  $effect(() => {
+    if (!store.draggingOut) return;
+    untrack(() => {
+      store.pinned = false;
+      suppressHover = true;
+      close();
+    });
+  });
+
   // Popup tidak hilang selama kursor ada di atasnya.
   const held = $derived(mode === "popup" && store.hovered);
   let wasHeld = false;
@@ -556,6 +566,7 @@
           placeNotch(e.payload);
         }),
       );
+      offs.push(await listen("file-drag-end", () => (store.draggingOut = false)));
       offs.push(
         await listen<string>("hotkey", async (e) => {
           if (e.payload === "ask") {
@@ -580,6 +591,8 @@
       offs.push(
         await getCurrentWebview().onDragDropEvent((ev) => {
           const p = ev.payload;
+          // Seretan dari Shelf sendiri yang melintasi poni diabaikan.
+          if (store.draggingOut) return;
           if (p.type === "enter") {
             store.dragging = true;
             store.panel = "tools";

@@ -5,6 +5,7 @@ mod brightness;
 mod clip;
 mod controls;
 mod downloads;
+mod dragout;
 mod hover;
 mod media;
 mod net;
@@ -465,6 +466,7 @@ pub fn run() {
             notifications::notification_access,
             notifications::open_app,
             downloads::set_download_alerts,
+            dragout::drag_file_out,
             recorder::rec_start,
             recorder::rec_stop,
             recorder::rec_pause,

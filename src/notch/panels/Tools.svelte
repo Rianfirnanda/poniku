@@ -62,6 +62,32 @@
     store.shelf = store.shelf.filter((s) => s.path !== path);
     saveShelf();
   }
+
+  // Tahan lalu geser sebuah file untuk menyeretnya ke folder, chat, atau email.
+  let press: { path: string; x: number; y: number } | null = null;
+  let draggedOut = false;
+  function pressFile(e: PointerEvent, path: string) {
+    draggedOut = false;
+    press = e.button === 0 ? { path, x: e.screenX, y: e.screenY } : null;
+  }
+  async function movePress(e: PointerEvent) {
+    if (!press || !(e.buttons & 1) || Math.hypot(e.screenX - press.x, e.screenY - press.y) < 6) return;
+    const { path } = press;
+    press = null;
+    draggedOut = true;
+    store.draggingOut = true;
+    try {
+      await invoke("drag_file_out", { path });
+    } catch {
+      store.draggingOut = false;
+      showToast({ icon: "alert", title: tr("File tidak ditemukan"), body: fileName(path), tone: "orange" });
+      removeItem(path);
+    }
+  }
+  function clickFile(path: string) {
+    if (!draggedOut) openItem(path);
+    draggedOut = false;
+  }
   function clearShelf() {
     store.shelf = [];
     saveShelf();
@@ -71,6 +97,8 @@
     return t.replace(/\s+/g, " ").trim();
   }
 </script>
+
+<svelte:window onpointermove={movePress} onpointerup={() => (press = null)} />
 
 <div class="tools">
   <div class="sub-tabs">
@@ -114,7 +142,13 @@
   {:else if tab === "shelf"}
     <div class="drop" class:active={store.dragging}>
       <Inbox size={18} strokeWidth={2} />
-      <span>{store.dragging ? tr("Lepaskan untuk menyimpan di Shelf") : tr("Seret file ke poni untuk disimpan sementara di sini")}</span>
+      <span>
+        {store.dragging
+          ? tr("Lepaskan untuk menyimpan di Shelf")
+          : store.shelf.length
+            ? tr("Seret file di bawah ke folder atau chat")
+            : tr("Seret file ke poni untuk disimpan sementara di sini")}
+      </span>
     </div>
     {#if store.shelf.length}
       <div class="list-head">
@@ -125,7 +159,7 @@
         {#each store.shelf as f (f.path)}
           {@const Icon = iconFor(f.path)}
           <li animate:flip={{ duration: 250 }} in:fade={{ duration: 150 }}>
-            <button class="file" title={f.path} onclick={() => openItem(f.path)}>
+            <button class="file" title={f.path} onpointerdown={(e) => pressFile(e, f.path)} onclick={() => clickFile(f.path)}>
               <span class="ficon"><Icon size={16} strokeWidth={1.9} /></span>
               <span class="fname">{fileName(f.path)}</span>
             </button>
@@ -255,6 +289,9 @@
   .cmeta {
     font-size: 10.5px;
     color: var(--text-3);
+  }
+  .file {
+    cursor: grab;
   }
   .ficon {
     flex: none;

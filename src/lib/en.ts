@@ -340,6 +340,7 @@ export const EN: Record<string, string> = {
   "Tampilkan di folder": "Show in folder",
   "Hapus dari Shelf": "Remove from Shelf",
   "File tidak ditemukan": "File not found",
+  "Seret file di bawah ke folder atau chat": "Drag a file below into a folder or chat",
   "Lepaskan untuk menyimpan di Shelf": "Drop to keep it on the Shelf",
   "Seret file ke poni untuk disimpan sementara di sini": "Drag files onto the notch to keep them here for a while",
   "Salin teks dari mana saja di layar": "Copy text from anywhere on screen",

@@ -116,11 +116,14 @@ pub fn drag_notch(app: AppHandle) {
 }
 
 /// Saat poni menyingkir, kursor harus ditahan sebentar di tepi atas. Mengeklik di sana
-/// (memilih tab) membatalkannya sampai kursor pergi dulu.
+/// (memilih tab) membatalkannya sampai kursor pergi dulu. Menyeret file ke sana, dengan
+/// tombol yang sudah ditahan sejak dari tempat lain, tetap memunculkannya.
 #[derive(Default)]
 struct Dwell {
     ticks: u32,
     clicked: bool,
+    /// Tombol mouse pada putaran sebelumnya.
+    down: bool,
 }
 
 /// 14 putaran, sekitar 0,35 detik.
@@ -128,15 +131,21 @@ const DWELL_TICKS: u32 = 14;
 
 impl Dwell {
     fn step(&mut self, at_edge: bool, button: bool) -> bool {
+        let pressed = button && !self.down;
+        self.down = button;
         if !at_edge {
-            *self = Self::default();
-        } else if button {
+            self.reset(button);
+        } else if pressed {
             self.clicked = true;
             self.ticks = 0;
         } else if !self.clicked {
             self.ticks += 1;
         }
         self.ticks >= DWELL_TICKS
+    }
+
+    fn reset(&mut self, button: bool) {
+        *self = Self { down: button, ..Self::default() };
     }
 }
 
@@ -183,13 +192,20 @@ fn run(app: AppHandle) {
     let mut covered = false;
     let mut sent_covered = None;
     let mut dwell = Dwell::default();
+    let mut handle: Option<HWND> = None;
 
     loop {
         std::thread::sleep(Duration::from_millis(25));
         tick += 1;
-        let Some(window) = app.get_webview_window("main") else { continue };
-        let Ok(raw) = window.hwnd() else { continue };
-        let h = win::hwnd(raw.0 as isize);
+        // Diambil sekali saja: bertanya ke Tauri menunggu utas jendela, yang sibuk
+        // selama file diseret keluar.
+        let h = match handle {
+            Some(h) => h,
+            None => {
+                let Some(h) = notch_hwnd(&app) else { continue };
+                *handle.insert(h)
+            }
+        };
         let st = app.state::<HoverState>();
 
         let dragging = st.dragging.load(Ordering::SeqCst);
@@ -235,12 +251,15 @@ fn run(app: AppHandle) {
                     let ly = (cy - wr.top) as f64 / s;
                     let pad = 3.0;
                     let in_x = lx >= r.x - pad && lx <= r.x + r.w + pad;
+                    let button = win::primary_button_down();
                     let inside = if dragging {
                         true
                     } else if tucked && !last_inside {
-                        dwell.step(in_x && (-40.0..=3.0).contains(&ly), win::primary_button_down())
+                        // Jendela yang digeser ke tepi atas (Snap) tidak ikut memunculkan poni.
+                        let at_edge = in_x && (-40.0..=3.0).contains(&ly) && !(button && win::moving_window());
+                        dwell.step(at_edge, button)
                     } else {
-                        dwell = Dwell::default();
+                        dwell.reset(button);
                         // Poni yang baru muncul butuh jangkauan setinggi poni kecil.
                         let reach = if tucked { r.h.max(34.0) } else { r.h };
                         in_x && ly >= r.y - 40.0 && ly <= r.y + reach + pad
@@ -292,6 +311,14 @@ mod tests {
         // Setelah pergi lalu kembali, bisa dimunculkan lagi.
         d.step(false, false);
         assert!((0..DWELL_TICKS).any(|_| d.step(true, false)));
+    }
+
+    #[test]
+    fn menyeret_file_ke_atas_memunculkan_poni() {
+        let mut d = Dwell::default();
+        // Tombol ditekan di bawah, lalu diseret ke tepi atas sambil tetap ditahan.
+        assert!(!d.step(false, true));
+        assert!((0..DWELL_TICKS).any(|_| d.step(true, true)));
     }
 
     #[test]
