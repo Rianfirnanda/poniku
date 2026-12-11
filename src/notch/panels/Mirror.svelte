@@ -72,7 +72,7 @@
       const path = await invoke<string>("save_photo", { pngBase64: data });
       lastPhoto = path;
       react("love", 1800);
-      showToast({ icon: "check", title: tr("Foto disimpan"), body: tr("Gambar > Poniku > {file}", { file: fileName(path) }), tone: "green" }, 3600);
+      showToast({ icon: "check", title: tr("Foto disimpan"), body: tr("Gambar > Cilukba > {file}", { file: fileName(path) }), tone: "green" }, 3600);
     } catch (e) {
       showToast({ icon: "alert", title: tr("Foto gagal disimpan"), body: String(e), tone: "red" }, 4200);
     }

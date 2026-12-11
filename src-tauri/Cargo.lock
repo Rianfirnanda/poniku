@@ -521,6 +521,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "cilukba"
+version = "1.5.0"
+dependencies = [
+ "arboard",
+ "base64 0.22.1",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-single-instance",
+ "urlencoding",
+ "windows 0.61.3",
+]
+
+[[package]]
 name = "clipboard-win"
 version = "5.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2731,23 +2748,6 @@ dependencies = [
  "pin-project-lite",
  "rustix",
  "windows-sys 0.101.0",
-]
-
-[[package]]
-name = "poniku"
-version = "1.4.0"
-dependencies = [
- "arboard",
- "base64 0.22.1",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-single-instance",
- "urlencoding",
- "windows 0.61.3",
 ]
 
 [[package]]

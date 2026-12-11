@@ -228,7 +228,7 @@ fn run(app: AppHandle, rx: Receiver<Cmd>) {
         match Manager::RequestAsync().and_then(|op| op.get()) {
             Ok(m) => break m,
             Err(e) => {
-                eprintln!("[poniku:media] manager gagal: {e:?}");
+                eprintln!("[cilukba:media] manager gagal: {e:?}");
                 std::thread::sleep(Duration::from_secs(5))
             }
         }
@@ -271,7 +271,7 @@ fn run(app: AppHandle, rx: Receiver<Cmd>) {
             Some(Err(e)) => {
                 let msg = format!("{e:?}");
                 if msg != last_err {
-                    eprintln!("[poniku:media] gagal membaca sesi: {msg}");
+                    eprintln!("[cilukba:media] gagal membaca sesi: {msg}");
                     last_err = msg;
                 }
                 MediaInfo::default()
@@ -282,7 +282,7 @@ fn run(app: AppHandle, rx: Receiver<Cmd>) {
         if info != last || !emitted_once {
             if cfg!(debug_assertions) {
                 let n = mgr.GetSessions().and_then(|l| l.Size()).unwrap_or(0);
-                eprintln!("[poniku:media] sesi={n} ada={} judul={:?} main={}", info.present, info.title, info.playing);
+                eprintln!("[cilukba:media] sesi={n} ada={} judul={:?} main={}", info.present, info.title, info.playing);
             }
             if let Ok(mut g) = app.state::<MediaCtl>().last.lock() {
                 *g = info.clone();

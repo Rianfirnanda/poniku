@@ -9,9 +9,9 @@ use tauri::AppHandle;
 use crate::secret;
 
 const UA: &str = concat!(
-    "Poniku/",
+    "Cilukba/",
     env!("CARGO_PKG_VERSION"),
-    " (+https://github.com/Rianfirnanda/poniku)"
+    " (+https://github.com/Rianfirnanda/cilukba)"
 );
 const MAX_BODY: usize = 8 * 1024 * 1024;
 

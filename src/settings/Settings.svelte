@@ -100,9 +100,9 @@
     if (!loaded) return;
     applyFont(s.font);
     setLang(s.language);
-    document.title = tr("Pengaturan Poniku");
+    document.title = tr("Pengaturan Cilukba");
     getCurrentWindow()
-      .setTitle(tr("Pengaturan Poniku"))
+      .setTitle(tr("Pengaturan Cilukba"))
       .catch(() => {});
     document.documentElement.dataset.mode = isLight(s.appearance) ? "light" : "dark";
   });
@@ -303,7 +303,7 @@
   <aside>
     <div class="brand">
       <img src={iconUrl} alt="" width="28" height="28" />
-      <span>Poniku</span>
+      <span>Cilukba</span>
     </div>
     <nav>
       {#each sections as x (x.id)}
@@ -338,7 +338,7 @@
                   {/each}
                 </div>
               </Row>
-              <Row label={tr("Jalankan saat Windows menyala")} sub={tr("Poniku langsung siap setiap kali laptop dinyalakan.")}>
+              <Row label={tr("Jalankan saat Windows menyala")} sub={tr("Cilukba langsung siap setiap kali laptop dinyalakan.")}>
                 <Toggle label={tr("Jalankan saat Windows menyala")} bind:checked={autostart} onchange={setAutostart} />
               </Row>
               <Row label={tr("Sembunyikan saat layar penuh")} sub={tr("Poni tidak menutupi video, game, atau presentasi.")}>
@@ -619,7 +619,7 @@
             {/if}
             <div class="group">
               {#if s.aiProvider === "gemini"}
-              <Row label={tr("Model")} sub={tr("Bila model ini tidak tersedia, Poniku memilih model flash terbaru secara otomatis.")}>
+              <Row label={tr("Model")} sub={tr("Bila model ini tidak tersedia, Cilukba memilih model flash terbaru secara otomatis.")}>
                 <input
                   class="input narrow"
                   list="models"
@@ -651,7 +651,7 @@
               {#if s.aiProvider === "gemini"}
               {tr("Teks yang Anda tanyakan atau terjemahkan dikirim ke Google Gemini. Pada paket gratis, Google dapat memakai teks tersebut untuk meningkatkan layanannya. Jangan kirim data rahasia.")}
               {:else}
-              {tr(s.aiProvider === "claude" ? "Pertanyaan dikirim ke Anthropic memakai akun yang masuk di Claude Code dan dihitung dalam kuota langganan Anda. Poniku menjalankannya dengan semua alat dimatikan, jadi ia tidak bisa membuka berkas atau menjalankan perintah." : "Pertanyaan dikirim ke OpenAI memakai akun yang masuk di Codex dan dihitung dalam kuota langganan Anda. Poniku menjalankannya di folder kosong dalam mode hanya-baca, jadi ia tidak bisa mengubah berkas di laptop.")}
+              {tr(s.aiProvider === "claude" ? "Pertanyaan dikirim ke Anthropic memakai akun yang masuk di Claude Code dan dihitung dalam kuota langganan Anda. Cilukba menjalankannya dengan semua alat dimatikan, jadi ia tidak bisa membuka berkas atau menjalankan perintah." : "Pertanyaan dikirim ke OpenAI memakai akun yang masuk di Codex dan dihitung dalam kuota langganan Anda. Cilukba menjalankannya di folder kosong dalam mode hanya-baca, jadi ia tidak bisa mengubah berkas di laptop.")}
               {/if}
             </p>
           {:else if section === "prayer"}
@@ -751,7 +751,7 @@
                 >{tr("Buka setelan Google Calendar")} <ExternalLink size={12} /></button
               >
             </div>
-            <p class="note">{tr("Alamat rahasia memberi akses baca ke kalender Anda. Poniku hanya menyimpannya di laptop ini.")}</p>
+            <p class="note">{tr("Alamat rahasia memberi akses baca ke kalender Anda. Cilukba hanya menyimpannya di laptop ini.")}</p>
           {:else if section === "focus"}
             <h1>{tr("Fokus & Air")}</h1>
             <div class="group">
@@ -769,7 +769,7 @@
               {#each hotkeys as h (h.keys)}
                 <Row
                   label={h.action === "ask" ? tr("Buka Tanya AI") : tr("Salin teks dari layar")}
-                  sub={h.ok ? undefined : tr("Semua kombinasi sedang dipakai aplikasi lain. Tutup aplikasi itu, lalu jalankan ulang Poniku.")}
+                  sub={h.ok ? undefined : tr("Semua kombinasi sedang dipakai aplikasi lain. Tutup aplikasi itu, lalu jalankan ulang Cilukba.")}
                 >
                   <span class="keys">
                     {#each h.keys.split(" + ") as k, i (i)}{#if i > 0}<span class="plus">+</span>{/if}<kbd>{tr(k)}</kbd>{/each}
@@ -784,12 +784,12 @@
             <h1>{tr("Tentang")}</h1>
             <div class="about">
               <img src={iconUrl} alt="" width="84" height="84" />
-              <div class="aname">Poniku</div>
+              <div class="aname">Cilukba</div>
               <div class="aver">{tr("Versi")} {version}</div>
               <p>{tr("Poni kecil yang hidup di bagian atas layar Windows. Semua data Anda disimpan di laptop ini, tanpa akun dan tanpa pelacakan.")}</p>
               <div class="arow">
-                <button class="btn" onclick={() => openUrl("https://github.com/Rianfirnanda/poniku")}>{tr("Halaman GitHub")} <ExternalLink size={12} /></button>
-                <button class="btn" onclick={() => openUrl("https://github.com/Rianfirnanda/poniku/releases/latest")}
+                <button class="btn" onclick={() => openUrl("https://github.com/Rianfirnanda/cilukba")}>{tr("Halaman GitHub")} <ExternalLink size={12} /></button>
+                <button class="btn" onclick={() => openUrl("https://github.com/Rianfirnanda/cilukba/releases/latest")}
                   >{tr("Cek versi terbaru")} <ExternalLink size={12} /></button
                 >
               </div>
@@ -802,7 +802,7 @@
               <Row label={tr("Tanya AI dan terjemahan")} sub={tr("Google Gemini, memakai kunci Anda sendiri")} />
             </div>
             <div class="group">
-              <Row label={tr("Keluar dari Poniku")} sub={tr("Poni hilang sampai Poniku dijalankan lagi.")}>
+              <Row label={tr("Keluar dari Cilukba")} sub={tr("Poni hilang sampai Cilukba dijalankan lagi.")}>
                 <button class="btn danger" onclick={() => invoke("quit_app")}>{tr("Keluar")}</button>
               </Row>
             </div>

@@ -22,7 +22,7 @@ const CTRL_ALT: Modifiers = Modifiers::CONTROL.union(Modifiers::ALT);
 const CTRL_SHIFT: Modifiers = Modifiers::CONTROL.union(Modifiers::SHIFT);
 
 /// Pintasan utama dan cadangannya. Bila kombinasi pertama sudah dipakai
-/// aplikasi lain, Poniku memakai kombinasi berikutnya yang masih bebas.
+/// aplikasi lain, Cilukba memakai kombinasi berikutnya yang masih bebas.
 const ASK_KEYS: [(Modifiers, Code, &str); 3] = [
     (CTRL_ALT, Code::Space, "Ctrl + Alt + Spasi"),
     (CTRL_ALT, Code::KeyA, "Ctrl + Alt + A"),
@@ -71,7 +71,7 @@ fn open_settings_window(app: &AppHandle, section: Option<String>) {
         None => "settings.html".into(),
     };
     let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
-        .title("Pengaturan Poniku")
+        .title("Pengaturan Cilukba")
         .inner_size(880.0, 620.0)
         .min_inner_size(760.0, 520.0)
         .center()
@@ -152,7 +152,7 @@ fn cursor_pos(app: AppHandle) -> Option<CursorPos> {
     Some(CursorPos { x: (cx - r.left) as f64 / s, y: (cy - r.top) as f64 / s })
 }
 
-/// Simpan foto dari Cermin ke folder Gambar\Poniku, lalu kembalikan lokasinya.
+/// Simpan foto dari Cermin ke folder Gambar\Cilukba, lalu kembalikan lokasinya.
 #[tauri::command]
 fn save_photo(app: AppHandle, png_base64: String) -> Result<String, String> {
     use base64::Engine;
@@ -164,7 +164,7 @@ fn save_photo(app: AppHandle, png_base64: String) -> Result<String, String> {
         .path()
         .picture_dir()
         .map_err(|_| "Folder Gambar tidak ditemukan".to_string())?
-        .join("Poniku");
+        .join("Cilukba");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let t = unsafe { GetLocalTime() };
     let name = format!(
@@ -176,10 +176,10 @@ fn save_photo(app: AppHandle, png_base64: String) -> Result<String, String> {
     Ok(path.to_string_lossy().into_owned())
 }
 
-/// Peragaan animasi otomatis, hanya untuk versi pengembangan (PONIKU_DEMO=1).
+/// Peragaan animasi otomatis, hanya untuk versi pengembangan (CILUKBA_DEMO=1).
 #[tauri::command]
 fn demo_mode() -> bool {
-    cfg!(debug_assertions) && std::env::var("PONIKU_DEMO").is_ok()
+    cfg!(debug_assertions) && std::env::var("CILUKBA_DEMO").is_ok()
 }
 
 #[tauri::command]
@@ -254,7 +254,7 @@ fn set_notch_hidden(app: AppHandle, hidden: bool) {
 
 #[tauri::command]
 fn log_js(message: String) {
-    eprintln!("[poniku:js] {message}");
+    eprintln!("[cilukba:js] {message}");
 }
 
 #[tauri::command]
@@ -285,14 +285,14 @@ fn register_hotkeys(app: &AppHandle) {
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    let settings = MenuItem::with_id(app, "settings", "Pengaturan Poniku", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "Pengaturan Cilukba", true, None::<&str>)?;
     let hide = CheckMenuItem::with_id(app, "hide", "Sembunyikan poni", true, false, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Keluar", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&settings, &hide, &PredefinedMenuItem::separator(app)?, &quit])?;
     app.manage(TrayToggle(hide.clone()));
 
-    let mut tray = TrayIconBuilder::with_id("poniku")
-        .tooltip("Poniku")
+    let mut tray = TrayIconBuilder::with_id("cilukba")
+        .tooltip("Cilukba")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, ev| match ev.id().as_ref() {
@@ -447,5 +447,5 @@ pub fn run() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("gagal menjalankan Poniku");
+        .expect("gagal menjalankan Cilukba");
 }

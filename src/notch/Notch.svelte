@@ -283,7 +283,7 @@
         '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a59"/><stop offset="1" stop-color="#7b2ff7"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><circle cx="84" cy="38" r="18" fill="#ffd27a"/></svg>',
       );
     const lines = ["Angin sore menyapa jendela", "Lampu kota mulai menyala", "Langkah pelan menuju rumah", "Cerita hari ini selesai", "Esok kita mulai lagi", "Di bawah langit yang sama"];
-    store.media = { present: true, key: "demo", title: "Langit Sore", artist: "Contoh Poniku", album: "", app: "Spotify", playing: true, positionMs: 3000, durationMs: 214000, updatedMs: Date.now(), canNext: true, canPrev: true, canSeek: true };
+    store.media = { present: true, key: "demo", title: "Langit Sore", artist: "Contoh Cilukba", album: "", app: "Spotify", playing: true, positionMs: 3000, durationMs: 214000, updatedMs: Date.now(), canNext: true, canPrev: true, canSeek: true };
     store.thumb = art;
     store.thumbKey = "demo";
     document.documentElement.style.setProperty("--art-1", "#ff7a59");
@@ -386,7 +386,7 @@
       }
       await wait(1500);
       if (store.media) store.media = { ...store.media, playing: true, updatedMs: Date.now() };
-      showPeek({ key: "demo", title: "Langit Sore", artist: "Contoh Poniku", app: "Spotify", present: true, playing: true, positionMs: 0, durationMs: 0, updatedMs: Date.now() } as never);
+      showPeek({ key: "demo", title: "Langit Sore", artist: "Contoh Cilukba", app: "Spotify", present: true, playing: true, positionMs: 0, durationMs: 0, updatedMs: Date.now() } as never);
       await wait(2500);
       invoke("log_js", { message: `ukuran peek ${W.x.toFixed(2)} ${H.x.toFixed(2)}` }).catch(() => {});
       await wait(2000);
@@ -412,7 +412,7 @@
             store.open = true;
             store.keyboard = true;
             await tick();
-            window.dispatchEvent(new CustomEvent("poniku:focus-ask"));
+            window.dispatchEvent(new CustomEvent("cilukba:focus-ask"));
           } else if (e.payload === "ocr") {
             startOcr();
           }
@@ -430,7 +430,7 @@
           if (p.type === "enter") {
             store.dragging = true;
             store.panel = "tools";
-            window.dispatchEvent(new CustomEvent("poniku:tools-tab", { detail: "shelf" }));
+            window.dispatchEvent(new CustomEvent("cilukba:tools-tab", { detail: "shelf" }));
           } else if (p.type === "drop") {
             store.dragging = false;
             const fresh = p.paths.filter((x) => !store.shelf.some((s) => s.path === x));

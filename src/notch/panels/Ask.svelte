@@ -39,9 +39,9 @@
     invoke<{ set: boolean }>("api_key_status").then((s) => (keySet = s.set)).catch(() => {});
     hotkeyLabel("ask").then((k) => (askKeys = k));
     const focus = () => input?.focus();
-    window.addEventListener("poniku:focus-ask", focus);
+    window.addEventListener("cilukba:focus-ask", focus);
     if (store.keyboard) tick().then(focus);
-    return () => window.removeEventListener("poniku:focus-ask", focus);
+    return () => window.removeEventListener("cilukba:focus-ask", focus);
   });
 
   // Hitung langsung saat mengetik (Spotlight-style).

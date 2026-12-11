@@ -126,7 +126,7 @@ export function resetModel() {
 function askSystem(language: string) {
   const now = new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeStyle: "short" }).format(new Date());
   return (
-    `Kamu adalah asisten singkat di dalam aplikasi Poniku. Jawab dalam ${language} kecuali pengguna memakai bahasa lain. ` +
+    `Kamu adalah asisten singkat di dalam aplikasi Cilukba. Jawab dalam ${language} kecuali pengguna memakai bahasa lain. ` +
     `Jawaban harus ringkas, jelas, dan langsung ke inti (umumnya di bawah 120 kata). Boleh memakai daftar poin. ` +
     `Jangan memakai emoji. Jangan menjalankan perintah atau membaca berkas. Waktu sekarang: ${now}.`
   );

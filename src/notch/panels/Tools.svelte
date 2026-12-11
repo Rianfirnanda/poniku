@@ -27,9 +27,9 @@
   onMount(() => {
     hotkeyLabel("ocr").then((k) => (ocrKeys = k));
     const h = (e: Event) => (tab = (e as CustomEvent<Tab>).detail);
-    window.addEventListener("poniku:tools-tab", h);
+    window.addEventListener("cilukba:tools-tab", h);
     if (store.dragging) tab = "shelf";
-    return () => window.removeEventListener("poniku:tools-tab", h);
+    return () => window.removeEventListener("cilukba:tools-tab", h);
   });
 
   const tabs: { id: Tab; label: string; icon: typeof Inbox }[] = [
@@ -85,13 +85,13 @@
     {#if !store.settings.clipboardHistory}
       <div class="empty">
         <div class="title">{tr("Riwayat clipboard dimatikan")}</div>
-        <div class="sub">{tr("Nyalakan di Pengaturan untuk menyimpan teks yang Anda salin selama Poniku berjalan.")}</div>
+        <div class="sub">{tr("Nyalakan di Pengaturan untuk menyimpan teks yang Anda salin selama Cilukba berjalan.")}</div>
         <button class="btn" onclick={() => openSettings("general")}>{tr("Buka Pengaturan")}</button>
       </div>
     {:else if store.clips.length === 0}
       <div class="empty">
         <div class="title">{tr("Riwayat masih kosong")}</div>
-        <div class="sub">{tr("Teks yang Anda salin akan muncul di sini. Riwayat hanya disimpan di memori dan hilang saat Poniku ditutup.")}</div>
+        <div class="sub">{tr("Teks yang Anda salin akan muncul di sini. Riwayat hanya disimpan di memori dan hilang saat Cilukba ditutup.")}</div>
       </div>
     {:else}
       <div class="list-head">

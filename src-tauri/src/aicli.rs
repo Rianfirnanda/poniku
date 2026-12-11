@@ -1,6 +1,6 @@
 //! Menjawab pertanyaan lewat langganan AI yang sudah terpasang di laptop:
 //! Claude Code (`claude`) atau Codex (`codex`). Pertanyaan dikirim lewat stdin,
-//! tanpa alat apa pun, di folder kerja kosong milik Poniku.
+//! tanpa alat apa pun, di folder kerja kosong milik Cilukba.
 use std::io::{Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};

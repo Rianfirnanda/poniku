@@ -1,10 +1,14 @@
-# Poniku
+<p align="center">
+  <img src="src/assets/icon.svg" width="128" alt="Logo Cilukba: wajah kecil mengintip dari balik poni">
+</p>
 
-Poni hitam kecil di bagian atas layar Windows. Saat diam, poni menampilkan jam, lagu yang sedang diputar, baris lirik, atau hitung mundur Pomodoro. Arahkan kursor ke poni, poni akan melebar dengan animasi pegas: jam dan baterai di atas, halaman di tengah, dan titik halaman di bawah. Geser roda mouse, tekan panah kiri dan kanan, atau klik panah kecil di samping titik halaman untuk berpindah halaman. Setiap halaman punya warna khasnya sendiri.
+<h1 align="center">Cilukba</h1>
+
+Cilukba! Poni hitam kecil di bagian atas layar Windows yang bersembunyi lalu muncul saat Anda menyentuhnya. (Dulu bernama Poniku.) Saat diam, poni menampilkan jam, lagu yang sedang diputar, baris lirik, atau hitung mundur Pomodoro. Arahkan kursor ke poni, poni akan melebar dengan animasi pegas: jam dan baterai di atas, halaman di tengah, dan titik halaman di bawah. Geser roda mouse, tekan panah kiri dan kanan, atau klik panah kecil di samping titik halaman untuk berpindah halaman. Setiap halaman punya warna khasnya sendiri.
 
 ### Tema poni
 
-Pilih tokoh yang tinggal di poni: laba-laba merah yang bergelantungan di benang, kucing oranye yang berpegangan di tepi poni, kelelawar yang tidur terbalik, robot kecil yang menggantung dengan satu tangan, atau hantu yang mengintip dari balik poni. Semua tokoh digambar khusus untuk Poniku.
+Pilih tokoh yang tinggal di poni: laba-laba merah yang bergelantungan di benang, kucing oranye yang berpegangan di tepi poni, kelelawar yang tidur terbalik, robot kecil yang menggantung dengan satu tangan, atau hantu yang mengintip dari balik poni. Semua tokoh digambar khusus untuk Cilukba.
 
 ![Tema poni: laba-laba, kucing, kelelawar, robot, hantu](docs/tema.png)
 
@@ -50,16 +54,18 @@ Saat lagu berganti, poni sebentar menampilkan judul lagu yang baru.
 
 ## Unduh
 
-Buka halaman [Releases](https://github.com/Rianfirnanda/poniku/releases/latest), lalu pilih salah satu:
+Buka halaman [Releases](https://github.com/Rianfirnanda/cilukba/releases/latest), lalu pilih salah satu:
 
 | Berkas | Untuk |
 | --- | --- |
-| `Poniku_1.4.0_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
-| `Poniku_1.4.0_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
+| `Cilukba_1.5.0_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
+| `Cilukba_1.5.0_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
+
+**Sudah memakai Poniku?** Cukup jalankan pemasang Cilukba. Poniku lama dicopot otomatis, sedangkan pengaturan dan data Anda tetap ada.
 
 Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah ada di Windows 11. Di Windows 10, pemasang akan mengunduhnya sendiri bila belum ada.
 
-> Poniku belum ditandatangani sertifikat berbayar, jadi Windows SmartScreen bisa menampilkan peringatan "Windows protected your PC". Klik **More info**, lalu **Run anyway**. Kode sumbernya terbuka di repositori ini.
+> Cilukba belum ditandatangani sertifikat berbayar, jadi Windows SmartScreen bisa menampilkan peringatan "Windows protected your PC". Klik **More info**, lalu **Run anyway**. Kode sumbernya terbuka di repositori ini.
 
 ## Fitur
 
@@ -99,7 +105,7 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 
 ![Sistem](docs/sistem.png)
 
-**Cermin.** Kamera laptop tampil di dalam poni untuk berkaca sebelum rapat. Ada lampu cermin (bingkai putih terang yang menerangi wajah), tombol balik gambar, dan foto dengan hitung mundur 3 detik yang disimpan ke folder Gambar\Poniku. Kamera langsung mati begitu poni ditutup atau Anda pindah halaman.
+**Cermin.** Kamera laptop tampil di dalam poni untuk berkaca sebelum rapat. Ada lampu cermin (bingkai putih terang yang menerangi wajah), tombol balik gambar, dan foto dengan hitung mundur 3 detik yang disimpan ke folder Gambar\Cilukba. Kamera langsung mati begitu poni ditutup atau Anda pindah halaman.
 
 **Alat.**
 - Riwayat clipboard: 25 teks terakhir, hanya disimpan di memori. Isi dari pengelola kata sandi dilewati.
@@ -122,31 +128,31 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 | Klik tanggal di poni | Buka Kalender |
 | Roda mouse di atas poni | Pindah halaman |
 
-Bila sebuah kombinasi sudah dipakai aplikasi lain, Poniku otomatis memakai cadangannya (`Ctrl + Alt + A` untuk Tanya, `Ctrl + Shift + O` untuk OCR). Pintasan yang aktif bisa dilihat di Pengaturan > Pintasan.
+Bila sebuah kombinasi sudah dipakai aplikasi lain, Cilukba otomatis memakai cadangannya (`Ctrl + Alt + A` untuk Tanya, `Ctrl + Shift + O` untuk OCR). Pintasan yang aktif bisa dilihat di Pengaturan > Pintasan.
 
 ## Menghubungkan Gemini
 
 1. Buka [Google AI Studio](https://aistudio.google.com/apikey) dan masuk dengan akun Google.
 2. Klik **Create API key**, lalu salin kuncinya.
-3. Klik kanan ikon Poniku di system tray, pilih **Pengaturan Poniku**, buka **Tanya AI**, tempel kuncinya, lalu klik **Simpan**.
+3. Klik kanan ikon Cilukba di system tray, pilih **Pengaturan Cilukba**, buka **Tanya AI**, tempel kuncinya, lalu klik **Simpan**.
 
 Kunci disimpan terenkripsi dengan Windows DPAPI, sehingga hanya bisa dibuka oleh akun Windows Anda.
 
 ## Memakai Claude Code atau Codex
 
-Bila Anda sudah berlangganan Claude atau ChatGPT dan programnya terpasang di laptop, Poniku bisa memakainya tanpa kunci API.
+Bila Anda sudah berlangganan Claude atau ChatGPT dan programnya terpasang di laptop, Cilukba bisa memakainya tanpa kunci API.
 
 1. Pasang dan masuk ke salah satunya lewat terminal:
    - Claude Code: `npm install -g @anthropic-ai/claude-code`, lalu jalankan `claude` dan masuk dengan akun Claude (butuh langganan Pro atau Max yang aktif).
    - Codex: `npm install -g @openai/codex`, lalu jalankan `codex` dan masuk dengan akun ChatGPT.
-2. Buka Pengaturan Poniku > Tanya AI, lalu pilih kartu **Claude Code** atau **Codex**. Poniku mencari programnya sendiri dan menampilkan versinya.
+2. Buka Pengaturan Cilukba > Tanya AI, lalu pilih kartu **Claude Code** atau **Codex**. Cilukba mencari programnya sendiri dan menampilkan versinya.
 3. Klik **Uji** untuk memastikan semuanya tersambung. Model bisa dipilih atau dikosongkan untuk memakai bawaan akun Anda.
 
-Setiap pertanyaan dihitung ke kuota langganan Anda. Bila kuota habis atau tagihan belum dibayar, pesan dari penyedia ditampilkan apa adanya. Poniku menjalankan program itu di folder kosong miliknya sendiri. Claude Code dijalankan dengan semua alatnya dimatikan, sehingga tidak bisa membuka berkas atau menjalankan perintah. Codex dijalankan dalam mode hanya-baca, sehingga tidak bisa mengubah berkas di laptop.
+Setiap pertanyaan dihitung ke kuota langganan Anda. Bila kuota habis atau tagihan belum dibayar, pesan dari penyedia ditampilkan apa adanya. Cilukba menjalankan program itu di folder kosong miliknya sendiri. Claude Code dijalankan dengan semua alatnya dimatikan, sehingga tidak bisa membuka berkas atau menjalankan perintah. Codex dijalankan dalam mode hanya-baca, sehingga tidak bisa mengubah berkas di laptop.
 
 ## Privasi
 
-Poniku tidak memakai akun, tidak mengirim data pemakaian, dan tidak memasang pelacak. Semua data (tugas, pengaturan, isi Shelf) tersimpan di `%APPDATA%\com.poniku.app`. Koneksi keluar hanya ke layanan berikut, dan hanya saat fiturnya dipakai:
+Cilukba tidak memakai akun, tidak mengirim data pemakaian, dan tidak memasang pelacak. Semua data (tugas, pengaturan, isi Shelf) tersimpan di `%APPDATA%\com.poniku.app`. Koneksi keluar hanya ke layanan berikut, dan hanya saat fiturnya dipakai:
 
 | Layanan | Untuk |
 | --- | --- |

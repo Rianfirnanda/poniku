@@ -156,11 +156,11 @@ fn recognize_text(w: usize, h: usize, rgba: &[u8]) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    /// Uji manual: PONIKU_OCR_RAW menunjuk berkas berisi lebar (u32 LE), tinggi (u32 LE), lalu piksel RGBA.
+    /// Uji manual: CILUKBA_OCR_RAW menunjuk berkas berisi lebar (u32 LE), tinggi (u32 LE), lalu piksel RGBA.
     #[test]
     #[ignore]
     fn membaca_teks_dari_gambar() {
-        let path = std::env::var("PONIKU_OCR_RAW").expect("PONIKU_OCR_RAW");
+        let path = std::env::var("CILUKBA_OCR_RAW").expect("CILUKBA_OCR_RAW");
         let data = std::fs::read(path).unwrap();
         let w = u32::from_le_bytes(data[0..4].try_into().unwrap()) as usize;
         let h = u32::from_le_bytes(data[4..8].try_into().unwrap()) as usize;
@@ -169,7 +169,7 @@ mod tests {
         }
         let text = super::recognize_text(w, h, &data[8..]).unwrap();
         println!("OCR: {text}");
-        assert!(text.contains("Poniku"), "hasil: {text}");
+        assert!(text.contains("Cilukba"), "hasil: {text}");
     }
 
     /// Uji manual: alat potong dibuka lalu ditutup paksa; harus cepat dianggap batal.

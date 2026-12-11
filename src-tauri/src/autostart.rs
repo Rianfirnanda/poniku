@@ -1,5 +1,5 @@
 //! Jalankan saat Windows menyala. Selalu ditulis untuk pengguna saat ini (HKCU),
-//! sama seperti cara Poniku dipasang, sehingga tidak butuh hak admin.
+//! sama seperti cara Cilukba dipasang, sehingga tidak butuh hak admin.
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::System::Registry::{
@@ -7,7 +7,7 @@ use windows::Win32::System::Registry::{
 };
 
 const KEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
-const NAME: PCWSTR = w!("Poniku");
+const NAME: PCWSTR = w!("Cilukba");
 
 fn command() -> Result<String, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;

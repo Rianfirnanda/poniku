@@ -2,7 +2,7 @@
 export const EN: Record<string, string> = {
   // Umum
   "Pengaturan": "Settings",
-  "Pengaturan Poniku": "Poniku Settings",
+  "Pengaturan Cilukba": "Cilukba Settings",
   "Buka Pengaturan": "Open Settings",
   "Tutup": "Close",
   "Salin": "Copy",
@@ -314,7 +314,7 @@ export const EN: Record<string, string> = {
   "Buka foto terakhir di folder": "Show last photo in folder",
   "Foto disimpan": "Photo saved",
   "Foto gagal disimpan": "Photo couldn't be saved",
-  "Gambar > Poniku > {file}": "Pictures > Poniku > {file}",
+  "Gambar > Cilukba > {file}": "Pictures > Cilukba > {file}",
 
   // Musik
   "Tidak ada yang diputar": "Nothing playing",
@@ -330,11 +330,11 @@ export const EN: Record<string, string> = {
   "Shelf": "Shelf",
   "Teks dari layar": "Text from screen",
   "Riwayat clipboard dimatikan": "Clipboard history is off",
-  "Nyalakan di Pengaturan untuk menyimpan teks yang Anda salin selama Poniku berjalan.":
-    "Turn it on in Settings to keep text you copy while Poniku is running.",
+  "Nyalakan di Pengaturan untuk menyimpan teks yang Anda salin selama Cilukba berjalan.":
+    "Turn it on in Settings to keep text you copy while Cilukba is running.",
   "Riwayat masih kosong": "History is empty",
-  "Teks yang Anda salin akan muncul di sini. Riwayat hanya disimpan di memori dan hilang saat Poniku ditutup.":
-    "Text you copy will appear here. History is kept in memory only and is cleared when Poniku closes.",
+  "Teks yang Anda salin akan muncul di sini. Riwayat hanya disimpan di memori dan hilang saat Cilukba ditutup.":
+    "Text you copy will appear here. History is kept in memory only and is cleared when Cilukba closes.",
   "Klik untuk menyalin": "Click to copy",
   "Kosongkan": "Clear",
   "Tampilkan di folder": "Show in folder",
@@ -365,7 +365,7 @@ export const EN: Record<string, string> = {
   // Pengaturan: Umum
   "Bahasa untuk poni dan jendela ini.": "Language for the notch and this window.",
   "Jalankan saat Windows menyala": "Launch at Windows startup",
-  "Poniku langsung siap setiap kali laptop dinyalakan.": "Poniku is ready every time your laptop starts.",
+  "Cilukba langsung siap setiap kali laptop dinyalakan.": "Cilukba is ready every time your laptop starts.",
   "Sembunyikan saat layar penuh": "Hide in full screen",
   "Poni tidak menutupi video, game, atau presentasi.": "The notch won't cover videos, games, or presentations.",
   "Buka saat kursor menyentuh": "Open when the cursor touches",
@@ -419,8 +419,8 @@ export const EN: Record<string, string> = {
   ", lalu salin kuncinya.": ", then copy the key.",
   "Tempel di kolom di atas, lalu klik": "Paste it in the field above, then click",
   "Buka Google AI Studio": "Open Google AI Studio",
-  "Bila model ini tidak tersedia, Poniku memilih model flash terbaru secara otomatis.":
-    "If this model isn't available, Poniku automatically picks the latest flash model.",
+  "Bila model ini tidak tersedia, Cilukba memilih model flash terbaru secara otomatis.":
+    "If this model isn't available, Cilukba automatically picks the latest flash model.",
   "Bahasa jawaban": "Answer language",
   "Periksa ulang": "Check again",
   "Tidak ditemukan di laptop ini": "Not found on this laptop",
@@ -440,10 +440,10 @@ export const EN: Record<string, string> = {
   "Buka panduan": "Open guide",
   "Teks yang Anda tanyakan atau terjemahkan dikirim ke Google Gemini. Pada paket gratis, Google dapat memakai teks tersebut untuk meningkatkan layanannya. Jangan kirim data rahasia.":
     "Text you ask about or translate is sent to Google Gemini. On the free plan, Google may use it to improve its services. Don't send confidential data.",
-  "Pertanyaan dikirim ke Anthropic memakai akun yang masuk di Claude Code dan dihitung dalam kuota langganan Anda. Poniku menjalankannya dengan semua alat dimatikan, jadi ia tidak bisa membuka berkas atau menjalankan perintah.":
-    "Questions are sent to Anthropic using the account signed in to Claude Code and count toward your subscription quota. Poniku runs it with every tool turned off, so it can't open files or run commands.",
-  "Pertanyaan dikirim ke OpenAI memakai akun yang masuk di Codex dan dihitung dalam kuota langganan Anda. Poniku menjalankannya di folder kosong dalam mode hanya-baca, jadi ia tidak bisa mengubah berkas di laptop.":
-    "Questions are sent to OpenAI using the account signed in to Codex and count toward your subscription quota. Poniku runs it in an empty folder in read-only mode, so it can't change files on your laptop.",
+  "Pertanyaan dikirim ke Anthropic memakai akun yang masuk di Claude Code dan dihitung dalam kuota langganan Anda. Cilukba menjalankannya dengan semua alat dimatikan, jadi ia tidak bisa membuka berkas atau menjalankan perintah.":
+    "Questions are sent to Anthropic using the account signed in to Claude Code and count toward your subscription quota. Cilukba runs it with every tool turned off, so it can't open files or run commands.",
+  "Pertanyaan dikirim ke OpenAI memakai akun yang masuk di Codex dan dihitung dalam kuota langganan Anda. Cilukba menjalankannya di folder kosong dalam mode hanya-baca, jadi ia tidak bisa mengubah berkas di laptop.":
+    "Questions are sent to OpenAI using the account signed in to Codex and count toward your subscription quota. Cilukba runs it in an empty folder in read-only mode, so it can't change files on your laptop.",
 
   // Pengaturan: Sholat & Cuaca
   "Lokasi": "Location",
@@ -476,8 +476,8 @@ export const EN: Record<string, string> = {
   "Alamat rahasia dalam format iCal": "Secret address in iCal format",
   ", lalu salin": ", then copy it",
   "Buka setelan Google Calendar": "Open Google Calendar settings",
-  "Alamat rahasia memberi akses baca ke kalender Anda. Poniku hanya menyimpannya di laptop ini.":
-    "The secret address gives read access to your calendar. Poniku only stores it on this laptop.",
+  "Alamat rahasia memberi akses baca ke kalender Anda. Cilukba hanya menyimpannya di laptop ini.":
+    "The secret address gives read access to your calendar. Cilukba only stores it on this laptop.",
   "Integrasikan kalender": "Integrate calendar",
 
   // Pengaturan: Fokus & Air
@@ -489,8 +489,8 @@ export const EN: Record<string, string> = {
   // Pengaturan: Pintasan
   "Buka Tanya AI": "Open Ask AI",
   "Salin teks dari layar": "Copy text from screen",
-  "Semua kombinasi sedang dipakai aplikasi lain. Tutup aplikasi itu, lalu jalankan ulang Poniku.":
-    "Every combination is taken by another app. Close that app, then restart Poniku.",
+  "Semua kombinasi sedang dipakai aplikasi lain. Tutup aplikasi itu, lalu jalankan ulang Cilukba.":
+    "Every combination is taken by another app. Close that app, then restart Cilukba.",
   "Pindah halaman di poni": "Switch pages in the notch",
   "Tutup poni": "Close the notch",
 
@@ -507,6 +507,6 @@ export const EN: Record<string, string> = {
   "Google Gemini, memakai kunci Anda sendiri": "Google Gemini, using your own key",
   "ExchangeRate-API, cadangan Frankfurter": "ExchangeRate-API, Frankfurter as backup",
   "MET Norway, lisensi CC BY 4.0": "MET Norway, CC BY 4.0 license",
-  "Keluar dari Poniku": "Quit Poniku",
-  "Poni hilang sampai Poniku dijalankan lagi.": "The notch disappears until Poniku is started again.",
+  "Keluar dari Cilukba": "Quit Cilukba",
+  "Poni hilang sampai Cilukba dijalankan lagi.": "The notch disappears until Cilukba is started again.",
 };

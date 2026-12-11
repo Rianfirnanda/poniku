@@ -8,7 +8,7 @@ interface Cache {
   rates: Record<string, number>;
 }
 
-const KEY = "poniku.rates";
+const KEY = "cilukba.rates";
 const TTL = 6 * 3600_000;
 
 function readCache(): Cache | null {
