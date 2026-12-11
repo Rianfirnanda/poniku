@@ -786,6 +786,10 @@
               <img src={iconUrl} alt="" width="84" height="84" />
               <div class="aname">Cilukba</div>
               <div class="aver">{tr("Versi")} {version}</div>
+              <div class="credit">
+                {tr("Dibuat oleh")}
+                <button onclick={() => openUrl("https://rianfirnanda.vercel.app")}>Rian Firnanda Irsyadani <ExternalLink size={11} /></button>
+              </div>
               <p>{tr("Poni kecil yang hidup di bagian atas layar Windows. Semua data Anda disimpan di laptop ini, tanpa akun dan tanpa pelacakan.")}</p>
               <div class="arow">
                 <button class="btn" onclick={() => openUrl("https://github.com/Rianfirnanda/cilukba")}>{tr("Halaman GitHub")} <ExternalLink size={12} /></button>
@@ -1346,6 +1350,30 @@
   .aver {
     font-size: 12px;
     color: var(--text-2);
+  }
+  .credit {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    margin-top: 8px;
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+  .credit button {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--accent);
+    cursor: pointer;
+  }
+  .credit button:hover {
+    text-decoration: underline;
   }
   .about p {
     max-width: 420px;

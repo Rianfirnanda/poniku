@@ -499,6 +499,7 @@ export const EN: Record<string, string> = {
     "A little notch that lives at the top of your Windows screen. All your data stays on this laptop, with no account and no tracking.",
   "Cek versi terbaru": "Check for updates",
   "Halaman GitHub": "GitHub page",
+  "Dibuat oleh": "Made by",
   "Cuaca": "Weather",
   "Kurs mata uang": "Exchange rates",
   "Lirik": "Lyrics",
