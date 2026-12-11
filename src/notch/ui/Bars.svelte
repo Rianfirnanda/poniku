@@ -1,31 +1,21 @@
 <script lang="ts">
-  import { untrack } from "svelte";
-  // Equalizer kecil yang bergerak acak seperti visualizer audio sungguhan.
+  // Equalizer kecil seperti visualizer audio. Geraknya murni CSS (transform), jadi tidak ada
+  // kerja JavaScript per bingkai dan prosesor utama tetap lengang.
   let { active = true, count = 4, height = 14 }: { active?: boolean; count?: number; height?: number } = $props();
 
-  let levels = $state<number[]>([]);
-
-  $effect(() => {
-    const n = count;
-    levels = Array.from({ length: n }, () => 0.3);
-    if (!active) return;
-    const tick = () => {
-      levels = levels.map((v, i) => {
-        // Bar tengah sedikit lebih tinggi, perubahan dibatasi supaya tetap halus.
-        const bias = i === 0 || i === n - 1 ? 0.75 : 1;
-        const next = (0.22 + Math.random() * 0.78) * bias;
-        return v + (next - v) * 0.85;
-      });
-    };
-    untrack(tick);
-    const id = setInterval(tick, 150);
-    return () => clearInterval(id);
-  });
+  // Tiap batang punya kecepatan dan awal berbeda supaya geraknya tampak acak.
+  const bars = $derived(
+    Array.from({ length: count }, (_, i) => ({
+      dur: (0.58 + ((i * 37) % 5) * 0.12).toFixed(2),
+      delay: (-(((i * 53) % 7) * 0.17)).toFixed(2),
+      edge: i === 0 || i === count - 1,
+    })),
+  );
 </script>
 
 <span class="bars" class:paused={!active} style:height="{height}px" aria-hidden="true">
-  {#each levels as l, i (i)}
-    <i style:transform="scaleY({active ? l : 0.22})"></i>
+  {#each bars as b, i (i)}
+    <i class:edge={b.edge} style:animation-duration="{b.dur}s" style:animation-delay="{b.delay}s"></i>
   {/each}
 </span>
 
@@ -42,10 +32,47 @@
     border-radius: 3px;
     background: linear-gradient(180deg, var(--art-1), var(--art-2));
     transform-origin: center;
-    transition: transform 0.16s cubic-bezier(0.3, 0.7, 0.4, 1);
+    transform: scaleY(0.3);
+    animation: eq 0.8s ease-in-out infinite alternate;
+    transition:
+      transform 0.4s var(--ease-out),
+      opacity 0.4s ease;
+  }
+  @keyframes eq {
+    0% {
+      transform: scaleY(0.24);
+    }
+    38% {
+      transform: scaleY(0.95);
+    }
+    64% {
+      transform: scaleY(0.46);
+    }
+    100% {
+      transform: scaleY(0.82);
+    }
+  }
+  /* Batang di ujung sedikit lebih rendah. */
+  i.edge {
+    animation-name: eq-edge;
+  }
+  @keyframes eq-edge {
+    0% {
+      transform: scaleY(0.22);
+    }
+    38% {
+      transform: scaleY(0.7);
+    }
+    64% {
+      transform: scaleY(0.36);
+    }
+    100% {
+      transform: scaleY(0.6);
+    }
   }
   .paused i {
-    transition-duration: 0.4s;
+    animation: none;
+    transform: scaleY(0.22);
     opacity: 0.55;
   }
 </style>

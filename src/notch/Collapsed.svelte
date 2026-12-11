@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tr, locale } from "../lib/i18n.svelte";
+  import { tr } from "../lib/i18n.svelte";
   import { fade, scale } from "svelte/transition";
   import { backOut } from "svelte/easing";
   import Bars from "./ui/Bars.svelte";
@@ -11,9 +11,10 @@
   import { rec } from "./recording.svelte";
   import { store } from "./state.svelte";
   import { activeLine } from "../lib/lyrics";
-  import { mmss } from "../lib/format";
+  import { dtf, mmss } from "../lib/format";
 
-  let { width = $bindable(170), touched = false }: { width?: number; touched?: boolean } = $props();
+  // `off`: poni sedang menyingkir atau tertutup isi lain, jadi gerak kecil di sini dihentikan.
+  let { width = $bindable(170), touched = false, off = false }: { width?: number; touched?: boolean; off?: boolean } = $props();
 
   const m = $derived(store.media);
   const playing = $derived(!!m?.present && m.playing);
@@ -28,11 +29,10 @@
     return i >= 0 ? ls[i].text : "";
   });
 
-  const now = $derived(new Date(store.now));
-  const clock = $derived(
-    new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", hour12: false }).format(now),
-  );
-  const day = $derived(new Intl.DateTimeFormat(locale(), { weekday: "short", day: "numeric" }).format(now).replace(",", ""));
+  // Jam dan tanggal hanya berubah tiap menit, jadi dihitung ulang tiap menit saja.
+  const minute = $derived(Math.floor(store.now / 60_000) * 60_000);
+  const clock = $derived(dtf({ hour: "2-digit", minute: "2-digit", hour12: false }).format(minute));
+  const day = $derived(dtf({ weekday: "short", day: "numeric" }).format(minute).replace(",", ""));
 
   let measure: HTMLSpanElement | undefined = $state();
   let textW = $state(0);
@@ -57,7 +57,7 @@
   });
 </script>
 
-<div class="mini" class:touched>
+<div class="mini" class:touched class:off>
   <div class="side left">
     {#if playing}
       <div class="art" in:scale={{ start: 0.4, duration: 420, easing: backOut }}>
@@ -68,7 +68,7 @@
         {/if}
       </div>
     {:else if store.settings.mascot === "eyes"}
-      <span class="eyes-wrap" in:scale={{ start: 0.5, duration: 420, easing: backOut }}><Eyes size={13} poke={false} /></span>
+      <span class="eyes-wrap" in:scale={{ start: 0.5, duration: 420, easing: backOut }}><Eyes size={13} poke={false} paused={off} /></span>
     {:else}
       <span class="day" in:fade={{ duration: 200 }}>{day}</span>
     {/if}
@@ -117,7 +117,7 @@
     {:else if timerOn}
       <span class="pomo timer tnum" in:fade={{ duration: 200 }}>{mmss(store.timerLeft)}</span>
     {:else if playing}
-      <span class="eq" in:scale={{ start: 0.4, duration: 420, easing: backOut }}><Bars active={playing} count={4} height={14} /></span>
+      <span class="eq" in:scale={{ start: 0.4, duration: 420, easing: backOut }}><Bars active={playing && !off} count={4} height={14} /></span>
     {:else}
       <span class="clock tnum" in:fade={{ duration: 200 }}>{clock}</span>
     {/if}
@@ -171,7 +171,8 @@
   .rec.paused {
     color: var(--text-2);
   }
-  .rec.paused i {
+  .rec.paused i,
+  .off .rec i {
     animation: none;
   }
   @keyframes blink {

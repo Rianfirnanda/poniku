@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tr, locale } from "../lib/i18n.svelte";
+  import { tr } from "../lib/i18n.svelte";
   import { fly } from "svelte/transition";
   import { backOut } from "svelte/easing";
   import Pin from "@lucide/svelte/icons/pin";
@@ -8,20 +8,29 @@
   import Smile from "@lucide/svelte/icons/smile";
   import { openSettings } from "../lib/api";
   import { store, cycleMascot, showToast } from "./state.svelte";
+  import { dtf } from "../lib/format";
   import Bars from "./ui/Bars.svelte";
   import Eyes from "./Eyes.svelte";
   import type { Component } from "svelte";
 
-  let { title = "", hue = "#fff", icon, compact = false }: { title?: string; hue?: string; icon?: Component; compact?: boolean } = $props();
+  // `live`: poni sedang terbuka. Selain itu kepala ini tersembunyi, jadi matanya diam.
+  let {
+    title = "",
+    hue = "#fff",
+    icon,
+    compact = false,
+    live = true,
+  }: { title?: string; hue?: string; icon?: Component; compact?: boolean; live?: boolean } = $props();
 
-  const now = $derived(new Date(store.now));
+  // Tanggal dan jam berubah paling cepat tiap menit, jadi dihitung ulang tiap menit saja.
+  const minute = $derived(Math.floor(store.now / 60_000) * 60_000);
   const date = $derived(
     // Halaman sempit tidak menampilkan tahun, supaya judul di kiri tidak terpotong.
-    new Intl.DateTimeFormat(locale(), { weekday: "short", day: "numeric", month: "short", year: compact ? undefined : "numeric" })
-      .format(now)
+    dtf({ weekday: "short", day: "numeric", month: "short", year: compact ? undefined : "numeric" })
+      .format(minute)
       .replace(",", ""),
   );
-  const time = $derived(new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", hour12: false }).format(now));
+  const time = $derived(dtf({ hour: "2-digit", minute: "2-digit", hour12: false }).format(minute));
 
   const bat = $derived(store.battery?.percent ?? null);
   const C = 2 * Math.PI * 6.5;
@@ -34,7 +43,7 @@
 
 <div class="hdr">
   <div class="left" style:--hue={hue}>
-    <Eyes size={10} />
+    <Eyes size={10} paused={!live} />
     {#if title}
       {#key title}
         <span class="title" in:fly={{ y: 6, duration: 360, easing: backOut }}>
@@ -46,7 +55,7 @@
         </span>
       {/key}
     {:else if playing}
-      <Bars active count={5} height={13} />
+      <Bars active={live} count={5} height={13} />
     {/if}
   </div>
 

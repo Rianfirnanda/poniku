@@ -2,8 +2,7 @@
   import { tr, setLang } from "../lib/i18n.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { isLight, applyFont } from "../lib/appearance.svelte";
-  import { fly } from "svelte/transition";
-  import { quintOut } from "svelte/easing";
+  import { fade, fly } from "svelte/transition";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { invoke, listen } from "../lib/api";
   import { ACCENTS, saveSettings, type Settings } from "../lib/settings";
@@ -79,6 +78,8 @@
   const tucked = $derived(hideAway && mode === "idle" && !store.hovered && !moving);
   const askMode = $derived(mode === "open" && store.panel === "ask");
   const touched = $derived(mode === "idle" && store.hovered && !suppressHover);
+  // Poni kecil tidak terlihat bila menyingkir atau sedang menampilkan hal lain.
+  const miniOff = $derived(mode !== "idle" || tucked);
 
   const pageW = $derived.by(() => {
     if (store.panel === "music" && store.lyricsSide && store.hasLyrics) return MUSIC_LYRICS_W;
@@ -202,19 +203,26 @@
     prevPanel = p;
   });
 
+  /** Easing pegas: melewati tujuan sedikit lalu mengendap, seperti benda kenyal. */
+  const springOut = (t: number) => (t >= 1 ? 1 : 1 - Math.exp(-8.5 * t) * Math.cos(9.5 * t));
+
+  // Hanya opacity dan transform yang dianimasikan: dikerjakan kartu grafis tanpa membebani prosesor utama.
   function pageIn(_n: Element, { d }: { d: number }) {
     if (store.settings.reduceMotion) return { duration: 0 };
     return {
-      duration: 380,
-      delay: 60,
-      easing: quintOut,
+      duration: 460,
+      delay: 40,
+      easing: springOut,
       css: (t: number, u: number) =>
-        `opacity:${Math.min(1, t * 1.6)};transform:translateX(${u * d * 22}px) scale(${0.98 + t * 0.02});filter:blur(${u * u * 4}px)`,
+        `opacity:${Math.min(1, t * 2)};transform:translateX(${u * d * 36}px) scale(${0.96 + t * 0.04})`,
     };
   }
   function pageOut(_n: Element) {
     if (store.settings.reduceMotion) return { duration: 0 };
-    return { duration: 110, css: (t: number) => `opacity:${t * t};transform:translateX(${(t - 1) * dir * 14}px)` };
+    return {
+      duration: 130,
+      css: (t: number) => `opacity:${t * t};transform:translateX(${(t - 1) * dir * 18}px) scale(${0.985 + t * 0.015})`,
+    };
   }
 
   // Buka saat kursor menyentuh, tutup saat kursor pergi (kecuali sedang dipakai).
@@ -342,6 +350,25 @@
   let swipeDone = 0; // arah yang sudah dipindah pada geseran ini
   let lastWheel = 0;
 
+  // Halaman ikut tergeser mengikuti jari di touchpad, lalu melenting kembali saat dilepas.
+  let swipeEl: HTMLElement | undefined = $state();
+  let settleT: ReturnType<typeof setTimeout> | undefined;
+  function follow(x: number) {
+    if (!swipeEl || store.settings.reduceMotion) return;
+    swipeEl.style.transition = "none";
+    swipeEl.style.translate = `${x}px 0`;
+    swipeEl.style.opacity = String(1 - Math.min(1, Math.abs(x) / 20) * 0.14);
+    clearTimeout(settleT);
+    settleT = setTimeout(settle, 150);
+  }
+  function settle() {
+    clearTimeout(settleT);
+    if (!swipeEl) return;
+    swipeEl.style.transition = "translate 0.55s var(--spring), opacity 0.3s ease";
+    swipeEl.style.translate = "0 0";
+    swipeEl.style.opacity = "1";
+  }
+
   /** Apakah di bawah kursor ada daftar yang bisa digulir ke arah itu. */
   function scrollsInside(target: EventTarget | null, sideways: boolean) {
     for (let el = target instanceof Element ? target : null; el && !el.classList.contains("notch"); el = el.parentElement) {
@@ -370,10 +397,39 @@
     }
     if (Math.sign(swipeSum) !== way) swipeSum = 0;
     swipeSum += delta;
-    if (Math.abs(swipeSum) < SWIPE) return;
+    if (Math.abs(swipeSum) < SWIPE) {
+      follow(-swipeSum * 0.5);
+      return;
+    }
     swipeSum = 0;
     swipeDone = way;
+    settle();
     go(way);
+  }
+
+  // Sorot lembut mengikuti kursor di atas panel yang terbuka. Hanya bergerak saat kursor bergerak.
+  let notchEl: HTMLDivElement | undefined = $state();
+  let spotEl: HTMLDivElement | undefined = $state();
+  let spotBox: DOMRect | undefined;
+  let spotBoxAt = 0;
+  let spotRaf = 0;
+  let spotX = 0;
+  let spotY = 0;
+  function onSpot(e: PointerEvent) {
+    if (mode !== "open" || askMode || e.pointerType === "touch" || store.settings.reduceMotion || !notchEl) return;
+    // Letak poni diukur ulang paling sering tiap 0,3 detik; mengukurnya memaksa tata letak dihitung.
+    if (!spotBox || e.timeStamp - spotBoxAt > 300) {
+      spotBox = notchEl.getBoundingClientRect();
+      spotBoxAt = e.timeStamp;
+    }
+    spotX = e.clientX - spotBox.left;
+    spotY = e.clientY - spotBox.top;
+    if (!spotRaf) {
+      spotRaf = requestAnimationFrame(() => {
+        spotRaf = 0;
+        if (spotEl) spotEl.style.transform = `translate3d(${spotX - 120}px, ${spotY - 120}px, 0)`;
+      });
+    }
   }
 
   function onFocusIn(e: FocusEvent) {
@@ -672,12 +728,24 @@
   {#if ready && mascotKind}
     <div class="mascot-wrap" class:away={tucked}>
       {#key mascotKind}
-        <Mascot kind={mascotKind} ax={anchorX} ay={anchorY} winW={WIN_W} winH={WIN_H} />
+        <Mascot kind={mascotKind} ax={anchorX} ay={anchorY} winW={WIN_W} winH={WIN_H} paused={tucked} />
       {/key}
     </div>
   {/if}
 
-  <svg class="shape" class:lifted={mode !== "idle"} class:recording={tucked && rec.active} width={WIN_W} height={WIN_H} viewBox="0 0 {WIN_W} {WIN_H}" aria-hidden="true">
+  <!-- Bayangan poni: kotak bersudut sama. Jauh lebih ringan daripada filter bayangan pada gambar SVG. -->
+  <div
+    class="drop"
+    class:lifted={mode !== "idle"}
+    aria-hidden="true"
+    style:left="{geo.x0}px"
+    style:top="{geo.dy}px"
+    style:width="{geo.w}px"
+    style:height="{geo.h}px"
+    style:border-radius="{geo.rt}px {geo.rt}px {geo.r}px {geo.r}px"
+  ></div>
+
+  <svg class="shape" class:recording={tucked && rec.active} width={WIN_W} height={WIN_H} viewBox="0 0 {WIN_W} {WIN_H}" aria-hidden="true">
     <defs>
       <linearGradient id="rimGrad" x1="0" x2="1" y1="0" y2="0">
         <stop offset="0" stop-color="#19b8ff" />
@@ -692,6 +760,7 @@
   </svg>
 
   <div
+    bind:this={notchEl}
     class="notch"
     class:ready
     class:open={mode === "open"}
@@ -708,17 +777,23 @@
     onpointerdown={onPointerDown}
     onclickcapture={swallowClick}
     onwheel={onWheel}
+    onpointermove={onSpot}
   >
-    <!-- Cahaya warna sampul yang naik dari bawah saat lagu diputar. -->
-    <div class="ambient" style:opacity={AMB.x * 0.9}></div>
-    <!-- Cahaya biru-ungu saat Tanya sedang berpikir. -->
-    <div class="think" style:opacity={THINK.x}></div>
+    <!-- Cahaya warna sampul yang naik dari bawah saat lagu diputar. Tidak dibuat bila tidak terlihat. -->
+    {#if AMB.x > 0.01}<div class="ambient" style:opacity={AMB.x * 0.9}></div>{/if}
+    <!-- Cahaya biru-ungu yang mengalir saat Tanya sedang berpikir. Hanya ada selama berpikir. -->
+    {#if THINK.x > 0.01}<div class="think" style:opacity={THINK.x}><i></i></div>{/if}
     <div class="glow" aria-hidden="true"></div>
-    <!-- Warna khas tiap halaman berpendar lembut dari sudut. -->
-    <div class="pageglow" class:on={mode === "open" && !askMode && store.panel !== "music"} style:--page={page.hue}></div>
+    <!-- Warna khas tiap halaman berpendar lembut dari sudut. Pergantian warna berupa lebur antar dua lapisan (hanya opacity). -->
+    {#if mode === "open" && !askMode && store.panel !== "music"}
+      {#key page.hue}
+        <div class="pageglow" style:--page={page.hue} transition:fade|global={{ duration: 500 }}></div>
+      {/key}
+    {/if}
+    <div class="spot" bind:this={spotEl} aria-hidden="true"></div>
 
     <div class="layer mini" class:show={mode === "idle" && !tucked}>
-      <Collapsed bind:width={collapsedW} touched={touched} />
+      <Collapsed bind:width={collapsedW} touched={touched} off={miniOff} />
     </div>
 
     <div class="layer peek-layer" class:show={mode === "peek"}>
@@ -747,43 +822,45 @@
       <div class="inner" style:width="{pageW}px" bind:clientHeight={contentH}>
         {#if !askMode}
           <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div class="hdr-wrap" ondblclick={recenter}><Header title={tr(page.title)} hue={page.hue} icon={page.icon} compact={pageW < 480} /></div>
+          <div class="hdr-wrap" ondblclick={recenter}><Header title={tr(page.title)} hue={page.hue} icon={page.icon} compact={pageW < 480} live={mode === "open"} /></div>
         {/if}
 
         <section class="pages">
-          {#key store.panel}
-            <div class="page" in:pageIn={{ d: dir }} out:pageOut>
-              {#if store.panel === "music"}
-                <Music />
-              {:else if store.panel === "widgets"}
-                <Widgets />
-              {:else if store.panel === "ask"}
-                <Ask />
-              {:else if store.panel === "today"}
-                <Today />
-              {:else if store.panel === "calendar"}
-                <Calendar />
-              {:else if store.panel === "prayer"}
-                <Prayer />
-              {:else if store.panel === "timer"}
-                <TimerPage />
-              {:else if store.panel === "notes"}
-                <Notes />
-              {:else if store.panel === "system"}
-                <System />
-              {:else if store.panel === "mirror"}
-                <Mirror />
-              {:else if store.panel === "control"}
-                <Control />
-              {:else if store.panel === "record"}
-                <Record />
-              {:else if store.panel === "launch"}
-                <Launch />
-              {:else}
-                <Tools />
-              {/if}
-            </div>
-          {/key}
+          <div class="swipe" bind:this={swipeEl}>
+            {#key store.panel}
+              <div class="page" in:pageIn={{ d: dir }} out:pageOut>
+                {#if store.panel === "music"}
+                  <Music />
+                {:else if store.panel === "widgets"}
+                  <Widgets />
+                {:else if store.panel === "ask"}
+                  <Ask />
+                {:else if store.panel === "today"}
+                  <Today />
+                {:else if store.panel === "calendar"}
+                  <Calendar />
+                {:else if store.panel === "prayer"}
+                  <Prayer />
+                {:else if store.panel === "timer"}
+                  <TimerPage />
+                {:else if store.panel === "notes"}
+                  <Notes />
+                {:else if store.panel === "system"}
+                  <System />
+                {:else if store.panel === "mirror"}
+                  <Mirror />
+                {:else if store.panel === "control"}
+                  <Control />
+                {:else if store.panel === "record"}
+                  <Record />
+                {:else if store.panel === "launch"}
+                  <Launch />
+                {:else}
+                  <Tools />
+                {/if}
+              </div>
+            {/key}
+          </div>
         </section>
 
         {#if store.toast && mode === "open"}
@@ -832,19 +909,29 @@
       linear-gradient(160deg, #3b2a6e, #1d2a5c);
   }
 
+  /* Bayangan: kotak yang mengikuti bentuk poni, muncul perlahan saat poni terbuka. */
+  .drop {
+    position: absolute;
+    pointer-events: none;
+    opacity: 0;
+    box-shadow: 0 14px 22px rgba(0, 0, 0, 0.45);
+    transition: opacity 0.5s ease;
+  }
+  .drop.lifted {
+    opacity: 1;
+  }
+  :global(.notch-root[data-mode="light"]) .drop {
+    box-shadow:
+      0 12px 24px rgba(0, 0, 0, 0.22),
+      0 0 0 0.5px rgba(0, 0, 0, 0.3);
+  }
+
   /* Bentuk poni digambar sebagai satu lekukan hitam. */
   .shape {
     position: absolute;
     inset: 0;
     overflow: visible;
     pointer-events: none;
-    transition: filter 0.5s ease;
-  }
-  .shape.lifted {
-    filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.45));
-  }
-  :global(.notch-root[data-mode="light"]) .shape.lifted {
-    filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.22)) drop-shadow(0 0 0.5px rgba(0, 0, 0, 0.3));
   }
   .body-path {
     fill: var(--body);
@@ -893,41 +980,67 @@
     background:
       radial-gradient(50% 60% at 30% 70%, color-mix(in srgb, var(--art-1) 80%, transparent), transparent 70%),
       radial-gradient(50% 60% at 75% 75%, color-mix(in srgb, var(--art-2) 70%, transparent), transparent 70%);
-    filter: blur(18px);
   }
+  /* Cahaya mengalir: gradien yang lebarnya empat kali poni digeser dengan transform (dikerjakan kartu grafis). */
   .think {
     position: absolute;
     left: 0;
     right: 0;
     bottom: 0;
     height: 46px;
+    overflow: hidden;
     pointer-events: none;
-    background: linear-gradient(90deg, #19b8ff, #2d5bff 35%, #7b4bff 70%, #19b8ff);
-    background-size: 200% 100%;
-    animation: think-flow 3s linear infinite;
     mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.45) 35%, transparent 100%);
-    filter: blur(6px);
+  }
+  .think i {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 400%;
+    background: linear-gradient(
+      90deg,
+      #19b8ff,
+      #2d5bff 17.5%,
+      #7b4bff 35%,
+      #19b8ff 50%,
+      #2d5bff 67.5%,
+      #7b4bff 85%,
+      #19b8ff
+    );
+    animation: think-flow 3s linear infinite;
+    will-change: transform;
   }
   @keyframes think-flow {
     to {
-      background-position: -200% 0;
+      transform: translateX(-50%);
     }
+  }
+
+  /* Sorot kursor di atas panel terbuka. */
+  .spot {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 240px;
+    height: 240px;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate3d(-9999px, 0, 0);
+    background: radial-gradient(closest-side, rgb(var(--ink) / 0.075), transparent);
+    transition: opacity 0.4s ease;
+  }
+  .notch.open:not(.ask):hover .spot {
+    opacity: 1;
   }
 
   .pageglow {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    opacity: 0;
-    transition:
-      opacity 0.5s ease,
-      --page 0.6s ease;
     background:
       radial-gradient(70% 55% at 0% 0%, color-mix(in srgb, var(--page) 26%, transparent), transparent 70%),
       radial-gradient(60% 70% at 100% 115%, color-mix(in srgb, var(--page) 22%, transparent), transparent 70%);
-  }
-  .pageglow.on {
-    opacity: 1;
   }
   .glow {
     position: absolute;
@@ -951,21 +1064,17 @@
     opacity: 0;
     pointer-events: none;
     transform: translateX(-50%) scale(0.92);
-    filter: blur(6px);
     transition:
       opacity 0.12s ease,
-      transform 0.25s ease,
-      filter 0.15s ease;
+      transform 0.25s ease;
   }
   .layer.show {
     opacity: 1;
     pointer-events: auto;
     transform: translateX(-50%);
-    filter: none;
     transition:
       opacity 0.3s ease 0.1s,
-      transform 0.6s var(--spring) 0.06s,
-      filter 0.35s ease 0.1s;
+      transform 0.6s var(--spring) 0.06s;
   }
   .layer.mini {
     width: 100%;
@@ -995,7 +1104,6 @@
   /* Panel terbuka: kepala, isi, lalu titik halaman muncul berurutan. */
   .layer.full {
     transform: translateX(-50%);
-    filter: none;
     transition: opacity 0.1s ease;
   }
   .layer.full.show {
@@ -1006,28 +1114,24 @@
   .dots-wrap {
     opacity: 0;
     transform: translateY(-10px) scale(0.96);
-    filter: blur(8px);
     transition:
       opacity 0.1s ease,
-      transform 0.2s ease,
-      filter 0.1s ease;
+      transform 0.2s ease;
   }
   .show .hdr-wrap,
   .show .pages,
   .show .dots-wrap {
     opacity: 1;
     transform: none;
-    filter: none;
     transition:
       opacity 0.32s ease 0.07s,
-      transform 0.7s var(--spring) 0.05s,
-      filter 0.36s ease 0.07s;
+      transform 0.7s var(--spring) 0.05s;
   }
   .show .pages {
-    transition-delay: 0.13s, 0.1s, 0.13s;
+    transition-delay: 0.13s, 0.1s;
   }
   .show .dots-wrap {
-    transition-delay: 0.2s, 0.17s, 0.2s;
+    transition-delay: 0.2s, 0.17s;
   }
 
   .inner {
@@ -1041,9 +1145,37 @@
     display: grid;
     transform-origin: top center;
   }
+  .swipe {
+    display: grid;
+  }
   .page {
     grid-area: 1 / 1;
     min-width: 0;
+  }
+  /* Isi tiap halaman muncul berurutan: blok demi blok naik pelan dari bawah. */
+  .page > :global(*) > :global(*) {
+    animation: rise 0.55s var(--ease-out) backwards;
+  }
+  .page > :global(*) > :global(*:nth-child(2)) {
+    animation-delay: 45ms;
+  }
+  .page > :global(*) > :global(*:nth-child(3)) {
+    animation-delay: 90ms;
+  }
+  .page > :global(*) > :global(*:nth-child(4)) {
+    animation-delay: 130ms;
+  }
+  .page > :global(*) > :global(*:nth-child(5)) {
+    animation-delay: 170ms;
+  }
+  .page > :global(*) > :global(*:nth-child(n + 6)) {
+    animation-delay: 205ms;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 9px;
+    }
   }
   .dots-wrap {
     padding: 4px 0 8px;

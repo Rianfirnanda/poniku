@@ -1,13 +1,14 @@
 <script lang="ts">
   // Sepasang mata kecil yang hidup: berkedip, melirik ke kursor, dan berubah ekspresi
   // mengikuti apa yang sedang terjadi (musik, fokus, malam hari, notifikasi, Tanya).
-  import { onMount } from "svelte";
+  import { untrack } from "svelte";
   import { Phys } from "./spring.svelte";
   import { store, react } from "./state.svelte";
   import { currentMood, nextPoke } from "./mood";
   import { eyesCursor, watchCursor } from "./eyesCursor.svelte";
 
-  let { size = 11, poke = true }: { size?: number; poke?: boolean } = $props();
+  // `paused`: mata sedang tidak terlihat (poni menyingkir atau tertutup), jadi tidak perlu hidup.
+  let { size = 11, poke = true, paused = false }: { size?: number; poke?: boolean; paused?: boolean } = $props();
   const uid = $props.id();
 
   // Ukuran dasar tiap gaya mata (lebar dan tinggi relatif terhadap size).
@@ -64,10 +65,15 @@
   let saccade = $state({ x: 0, y: 0 });
 
   // Arah pandang: ikuti kursor bila baru bergerak, selain itu melirik ke sana kemari.
+  // Hanya bereaksi pada gerakan kursor atau lirikan, bukan pada detak jam.
+  const FOLLOW_MS = 3500;
+  let rect: DOMRect | undefined;
+  let rectAt = 0;
   $effect(() => {
     const m = mood;
     let tx = saccade.x;
     let ty = saccade.y;
+    let release: ReturnType<typeof setTimeout> | undefined;
     if (m === "think" || m === "confused") {
       tx = m === "confused" ? -0.6 : 0.75;
       ty = -0.85;
@@ -80,18 +86,29 @@
     } else if (m === "sleepy") {
       tx = saccade.x * 0.3;
       ty = 0.45;
-    } else if (svg && store.now - eyesCursor.movedAt < 3500 && eyesCursor.x >= -5000) {
-      const r = svg.getBoundingClientRect();
-      if (r.width > 0) {
-        const dx = eyesCursor.x - (r.left + r.width / 2);
-        const dy = eyesCursor.y - (r.top + r.height / 2);
-        tx = Math.max(-1, Math.min(1, dx / 260));
-        ty = Math.max(-1, Math.min(1, dy / 150));
+    } else if (svg && !paused && eyesCursor.x >= -5000) {
+      const since = Date.now() - eyesCursor.movedAt;
+      if (since < FOLLOW_MS) {
+        // Ukur letak mata paling sering tiap 0,4 detik; membacanya memaksa tata letak dihitung ulang.
+        const t = performance.now();
+        if (!rect || t - rectAt > 400) {
+          rect = svg.getBoundingClientRect();
+          rectAt = t;
+        }
+        if (rect.width > 0) {
+          const dx = eyesCursor.x - (rect.left + rect.width / 2);
+          const dy = eyesCursor.y - (rect.top + rect.height / 2);
+          tx = Math.max(-1, Math.min(1, dx / 260));
+          ty = Math.max(-1, Math.min(1, dy / 150));
+        }
+        // Setelah kursor diam sebentar, kembali melirik sendiri.
+        release = setTimeout(() => (saccade = { ...saccade }), FOLLOW_MS - since + 30);
       }
     }
     if (m === "surprised") ty = Math.min(ty, -0.25);
     LX.target = tx;
     LY.target = ty;
+    return () => clearTimeout(release);
   });
 
   function blink(twice = false) {
@@ -107,7 +124,9 @@
     react(nextPoke(), 1800);
   }
 
-  onMount(() => {
+  // Berkedip, melirik, dan memantau kursor hanya selama mata terlihat.
+  $effect(() => {
+    if (paused) return;
     const stop = watchCursor();
     let alive = true;
     let bt: ReturnType<typeof setTimeout>;
@@ -148,9 +167,11 @@
         3500 + Math.random() * 3000,
       );
     };
-    nextBlink();
-    nextSaccade();
-    nextSquint();
+    untrack(() => {
+      nextBlink();
+      nextSaccade();
+      nextSquint();
+    });
     return () => {
       alive = false;
       clearTimeout(bt);
@@ -187,22 +208,32 @@
     // Kelopak: mata kantuk/fokus/bosan tetap menempel ke garis bawah, bukan mengecil ke tengah.
     const bottom = cy + full / 2;
     const y = LID.x < 0.98 ? bottom - h : cy - h / 2;
-    // Sisakan jarak minimal 2px di antara kedua lengkung.
-    const arcW = Math.min(Math.max(ew * 0.62, 3.4), (ew + gap - arcStroke) / 2 - 1);
-    const arcH = Math.max(eh, size * 0.7);
-    const arc = `M${cx - arcW} ${cy + arcH * 0.14}Q${cx} ${cy - arcH * 0.5} ${cx + arcW} ${cy + arcH * 0.14}`;
-    const k = (Math.max(ew, size * 0.62) * 1.15) / 10;
-    const heart = `M${cx} ${cy + 4 * k}C${cx - 7 * k} ${cy - 1 * k} ${cx - 4 * k} ${cy - 7 * k} ${cx} ${cy - 3 * k}C${cx + 4 * k} ${cy - 7 * k} ${cx + 7 * k} ${cy - 1 * k} ${cx} ${cy + 4 * k}Z`;
+    // Lengkung, hati, pusaran, dan alis hanya dihitung saat benar-benar terlihat (hemat kerja tiap bingkai).
+    let arc = "";
+    if (shut > 0.02) {
+      // Sisakan jarak minimal 2px di antara kedua lengkung.
+      const arcW = Math.min(Math.max(ew * 0.62, 3.4), (ew + gap - arcStroke) / 2 - 1);
+      const arcH = Math.max(eh, size * 0.7);
+      arc = `M${cx - arcW} ${cy + arcH * 0.14}Q${cx} ${cy - arcH * 0.5} ${cx + arcW} ${cy + arcH * 0.14}`;
+    }
+    let heart = "";
+    if (HEART.x > 0.02) {
+      const k = (Math.max(ew, size * 0.62) * 1.15) / 10;
+      heart = `M${cx} ${cy + 4 * k}C${cx - 7 * k} ${cy - 1 * k} ${cx - 4 * k} ${cy - 7 * k} ${cx} ${cy - 3 * k}C${cx + 4 * k} ${cy - 7 * k} ${cx + 7 * k} ${cy - 1 * k} ${cx} ${cy + 4 * k}Z`;
+    }
     // Alis berupa potongan segitiga hitam di atas mata.
     const b = BROW.x;
-    const inner = side === -1 ? cx + w / 2 + 1.5 : cx - w / 2 - 1.5;
-    const outer = side === -1 ? cx - w / 2 - 1.5 : cx + w / 2 + 1.5;
-    const top = y - 1.5;
-    const deep = Math.abs(b) * h * 0.62;
-    const brow =
-      b > 0
-        ? `M${outer} ${top}L${inner} ${top}L${inner} ${top + deep}Z`
-        : `M${outer} ${top}L${inner} ${top}L${outer} ${top + deep}Z`;
+    let brow = "";
+    if (Math.abs(b) > 0.01) {
+      const inner = side === -1 ? cx + w / 2 + 1.5 : cx - w / 2 - 1.5;
+      const outer = side === -1 ? cx - w / 2 - 1.5 : cx + w / 2 + 1.5;
+      const top = y - 1.5;
+      const deep = Math.abs(b) * h * 0.62;
+      brow =
+        b > 0
+          ? `M${outer} ${top}L${inner} ${top}L${inner} ${top + deep}Z`
+          : `M${outer} ${top}L${inner} ${top}L${outer} ${top + deep}Z`;
+    }
     // Pupil untuk gaya bulat dan kilau untuk gaya anime.
     const pr = Math.min(w * 0.3, h / 2 - 0.6);
     const px = cx + LX.x * w * 0.2;
@@ -221,7 +252,7 @@
       hap: shut,
       heartA: HEART.x,
       dizzy: DIZZY.x,
-      spiral: spiral(cx, cy, Math.max(ew, eh, size * 0.9) * 0.55),
+      spiral: DIZZY.x > 0.02 ? spiral(cx, cy, Math.max(ew, eh, size * 0.9) * 0.55) : "",
       brow,
       browA: Math.min(1, Math.abs(b) * 1.4) * (1 - gone),
       pr,
@@ -242,7 +273,7 @@
   <svg
     bind:this={svg}
     class="eyes"
-    class:vibe={mood === "vibe" && !store.settings.reduceMotion}
+    class:vibe={mood === "vibe" && !store.settings.reduceMotion && !paused}
     class:poke
     width={W}
     height={H}
@@ -297,7 +328,7 @@
       {/if}
     {/each}
   </svg>
-  {#if mood === "sleepy" && size >= 10 && !store.settings.reduceMotion}
+  {#if mood === "sleepy" && size >= 10 && !store.settings.reduceMotion && !paused}
     <span class="zzz" aria-hidden="true"><i>z</i><i>z</i></span>
   {/if}
   </span>

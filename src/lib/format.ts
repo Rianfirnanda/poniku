@@ -1,4 +1,15 @@
 import { locale, tr } from "./i18n.svelte";
+
+const dtfCache = new Map<string, Intl.DateTimeFormat>();
+/** Pemformat tanggal yang dipakai ulang: membuat `Intl.DateTimeFormat` baru itu mahal di CPU yang lambat. */
+export function dtf(opts: Intl.DateTimeFormatOptions) {
+  const loc = locale();
+  const key = loc + JSON.stringify(opts);
+  let f = dtfCache.get(key);
+  if (!f) dtfCache.set(key, (f = new Intl.DateTimeFormat(loc, opts)));
+  return f;
+}
+
 export function mmss(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600);
@@ -8,7 +19,7 @@ export function mmss(ms: number) {
 }
 
 export function clock(d = new Date()) {
-  return new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  return dtf({ hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
 }
 
 /** Kapan sesuatu terjadi: "15.00", "besok 09.00", atau "Min 13 09.00". */
@@ -18,11 +29,11 @@ export function whenLabel(at: number, now = new Date()) {
   const days = Math.round((midnight(d) - midnight(now)) / 86_400_000);
   if (days === 0) return clock(d);
   if (days === 1) return `${tr("besok")} ${clock(d)}`;
-  return `${new Intl.DateTimeFormat(locale(), { weekday: "short", day: "numeric" }).format(d)} ${clock(d)}`;
+  return `${dtf({ weekday: "short", day: "numeric" }).format(d)} ${clock(d)}`;
 }
 
 export function longDate(d = new Date()) {
-  return new Intl.DateTimeFormat(locale(), { weekday: "long", day: "numeric", month: "long" }).format(d);
+  return dtf({ weekday: "long", day: "numeric", month: "long" }).format(d);
 }
 
 export function todayKey(d = new Date()) {

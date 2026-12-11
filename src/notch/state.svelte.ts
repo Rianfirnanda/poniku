@@ -195,6 +195,16 @@ class Store {
   get pomoLeft() {
     return this.pomo.running ? Math.max(0, this.pomo.endsAt - this.now) : this.pomo.remaining;
   }
+
+  /** Perlu detak rapat (4× per detik): ada hitung mundur berjalan, atau posisi lagu sedang terlihat. */
+  get fastClock() {
+    if (this.pomo.running || this.timer.running || this.stopwatch.running) return true;
+    const m = this.media;
+    if (!m?.present || !m.playing) return false;
+    if (this.open && this.panel === "music") return true;
+    const synced = this.lyrics?.synced.length && this.lyricsKey === m.key && this.lyricsStatus === "ok";
+    return !!(this.settings.lyricsInNotch && synced);
+  }
 }
 
 export const store = new Store();
@@ -447,7 +457,8 @@ export function stopwatchToggle() {
 }
 
 export function stopwatchLap() {
-  if (store.stopwatch.running) store.stopwatch.laps = [store.stopwatchMs, ...store.stopwatch.laps].slice(0, 50);
+  const w = store.stopwatch;
+  if (w.running) w.laps = [w.acc + Math.max(0, Date.now() - w.startedAt), ...w.laps].slice(0, 50);
 }
 
 export function stopwatchReset() {
@@ -594,10 +605,30 @@ export async function initStore() {
   }
   store.clips = await invoke<string[]>("clip_history").catch(() => []);
 
-  setInterval(() => {
-    store.now = Date.now();
-    pomoTick();
-    timerTick();
-    reminderTick();
-  }, 250);
+  startClock();
+}
+
+/**
+ * Detak jam. Hanya berdetak rapat saat ada yang perlu mengalir (hitung mundur, lirik);
+ * selain itu cukup sekali tiap detik, tepat di pergantian detik supaya jam tidak telat.
+ */
+function startClock() {
+  $effect.root(() => {
+    // Diturunkan dulu supaya pewaktu hanya diatur ulang saat rapat/tidaknya benar-benar berganti.
+    const wantFast = $derived(store.fastClock);
+    $effect(() => {
+      const fast = wantFast;
+      let t: ReturnType<typeof setTimeout>;
+      const beat = () => {
+        store.now = Date.now();
+        pomoTick();
+        timerTick();
+        reminderTick();
+        t = setTimeout(beat, fast ? 250 : 1005 - (Date.now() % 1000));
+      };
+      store.now = Date.now();
+      t = setTimeout(beat, fast ? 250 : 1005 - (Date.now() % 1000));
+      return () => clearTimeout(t);
+    });
+  });
 }

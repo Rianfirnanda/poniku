@@ -148,12 +148,15 @@
   {:else if tab === "shelf"}
     <div class="drop" class:active={store.dragging}>
       <Inbox size={18} strokeWidth={2} />
-      <span>
+      <span class="drop-text">
         {store.dragging
           ? tr("Lepaskan untuk menyimpan di Shelf")
           : store.shelf.length
             ? tr("Seret file di bawah ke folder atau chat")
             : tr("Seret file ke poni untuk disimpan sementara di sini")}
+        {#if !store.shelf.length && !store.dragging}
+          <small>{tr("Dari sini file juga bisa dikirim ke HP lewat kode QR.")}</small>
+        {/if}
       </span>
     </div>
     {#if store.shelf.length}
@@ -161,7 +164,9 @@
         <span class="label">{store.shelf.length} {tr("file")}</span>
         <span class="head-actions">
           {#if store.shelf.length > 1}
-            <button class="link small" onclick={() => (sharing = store.shelf.map((f) => f.path))}>{tr("Kirim semua ke HP")}</button>
+            <button class="send" title={tr("Kirim semua file ke HP lewat kode QR")} onclick={() => (sharing = store.shelf.map((f) => f.path))}>
+              <Smartphone size={13} strokeWidth={2.2} />{tr("Kirim semua")}
+            </button>
           {/if}
           <button class="link small" onclick={clearShelf}>{tr("Kosongkan")}</button>
         </span>
@@ -174,7 +179,9 @@
               <span class="ficon"><Icon size={16} strokeWidth={1.9} /></span>
               <span class="fname">{fileName(f.path)}</span>
             </button>
-            <button class="icon-btn phone" title={tr("Kirim ke HP")} aria-label={tr("Kirim ke HP")} onclick={() => (sharing = [f.path])}><Smartphone size={13} strokeWidth={2.1} /></button>
+            <button class="send" title={tr("Kirim ke HP lewat kode QR")} onclick={() => (sharing = [f.path])}>
+              <Smartphone size={13} strokeWidth={2.2} />{tr("Kirim ke HP")}
+            </button>
             <button class="icon-btn" title={tr("Tampilkan di folder")} onclick={() => reveal(f.path)}><FolderOpen size={13} strokeWidth={2.1} /></button>
             <button class="icon-btn" title={tr("Hapus dari Shelf")} onclick={() => removeItem(f.path)}><X size={13} strokeWidth={2.2} /></button>
           </li>
@@ -276,13 +283,47 @@
     height: 26px;
     opacity: 0;
   }
-  li:hover .icon-btn,
-  li .icon-btn.phone {
+  li:hover .icon-btn {
     opacity: 1;
   }
   .head-actions {
     display: flex;
+    align-items: center;
     gap: 12px;
+  }
+  /* Tombol kirim ke HP: berlabel dan berwarna supaya mudah ditemukan. */
+  .send {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 11px 0 9px;
+    border-radius: 13px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    transition:
+      background 0.15s,
+      transform 0.25s var(--spring);
+  }
+  .send:hover {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  .send:active {
+    transform: scale(0.94);
+  }
+  .drop-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
+  }
+  .drop-text small {
+    font-size: 11.5px;
+    color: var(--text-3);
   }
   .clip,
   .file {

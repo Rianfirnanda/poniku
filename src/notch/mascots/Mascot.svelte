@@ -23,7 +23,8 @@
     ay,
     winW,
     winH,
-  }: { kind: Exclude<Mascot, "eyes" | "none">; ax: number; ay: number; winW: number; winH: number } = $props();
+    paused = false,
+  }: { kind: Exclude<Mascot, "eyes" | "none">; ax: number; ay: number; winW: number; winH: number; paused?: boolean } = $props();
 
   // Sedikit diperbesar dari ukuran gambar aslinya.
   const K = 1.15;
@@ -185,8 +186,15 @@
     invoke("set_mascot_rect", { rect }).catch(() => {});
   }
 
+  // Selama poni menyingkir maskot tidak terlihat: berhenti menggambar dan berhenti memantau kursor.
+  let resume: (() => void) | undefined;
+  $effect(() => {
+    if (paused) return;
+    resume?.();
+    return watchCursor();
+  });
+
   onMount(() => {
-    const stopCursor = watchCursor();
     let raf = 0;
     let prev = performance.now();
     let pax = ax;
@@ -231,8 +239,8 @@
     nextIdle();
 
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame);
-      if (document.hidden) {
+      raf = paused ? 0 : requestAnimationFrame(frame);
+      if (document.hidden || paused) {
         prev = now;
         return;
       }
@@ -351,16 +359,21 @@
       sendRect(cx, cy);
     };
     raf = requestAnimationFrame(frame);
+    resume = () => {
+      if (raf || !alive) return;
+      prev = performance.now();
+      raf = requestAnimationFrame(frame);
+    };
 
     return () => {
       alive = false;
+      resume = undefined;
       cancelAnimationFrame(raf);
       clearTimeout(bt);
       clearTimeout(st);
       clearTimeout(it);
       clearTimeout(bubbleTimer);
       off?.();
-      stopCursor();
       invoke("set_mascot_rect", { rect: null }).catch(() => {});
     };
   });

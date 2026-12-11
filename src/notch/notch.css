@@ -1,9 +1,3 @@
-@property --page {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #0a84ff;
-}
-
 /* Warna khusus poni. Nilai diatur ulang per gaya lewat atribut data-theme. */
 html,
 body.notch-body {
@@ -69,6 +63,13 @@ body.notch-body {
 .notch-root.reduce-motion * {
   transition-duration: 0.01ms !important;
   animation-duration: 0.01ms !important;
+  /* Tanpa ini animasi tanpa akhir tetap memicu bingkai baru terus-menerus. */
+  animation-iteration-count: 1 !important;
+  animation-delay: 0s !important;
+}
+/* Penanda memuat tetap berputar (pelan), supaya tidak dikira macet. */
+.notch-root.reduce-motion .spin {
+  animation: spin 2.4s linear infinite !important;
 }
 
 /* Tombol ikon kecil ala macOS */
