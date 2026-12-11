@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { locale } from "../lib/i18n.svelte";
+  import { tr, locale } from "../lib/i18n.svelte";
   import { fade, scale } from "svelte/transition";
   import { backOut } from "svelte/easing";
   import Bars from "./ui/Bars.svelte";
   import Eyes from "./Eyes.svelte";
   import MusicIcon from "@lucide/svelte/icons/music";
+  import MicOff from "@lucide/svelte/icons/mic-off";
+  import { rec } from "./recording.svelte";
   import { store } from "./state.svelte";
   import { activeLine } from "../lib/lyrics";
   import { mmss } from "../lib/format";
@@ -39,14 +41,12 @@
   });
 
   $effect(() => {
-    const side = 24 + (pomoOn || timerOn ? 66 : 24);
+    const counting = rec.active || pomoOn || timerOn;
+    const extra = store.micMuted ? 20 : 0;
+    const side = 24 + (counting ? 66 : 24) + extra;
     width = line
       ? Math.min(540, Math.max(250, side * 2 + Math.min(textW, 380) + 24))
-      : pomoOn || timerOn
-        ? 230
-        : playing
-          ? 196
-          : 184;
+      : (counting ? 230 : playing ? 196 : 184) + extra;
   });
 
   const pomoProgress = $derived.by(() => {
@@ -81,7 +81,14 @@
   </div>
 
   <div class="side right">
-    {#if pomoOn}
+    {#if store.micMuted}
+      <span class="micoff" title={tr("Mikrofon dimatikan")} in:scale={{ start: 0.4, duration: 300, easing: backOut }}>
+        <MicOff size={13} strokeWidth={2.5} />
+      </span>
+    {/if}
+    {#if rec.active}
+      <span class="rec tnum" class:paused={rec.paused} in:fade={{ duration: 200 }}><i></i>{mmss(rec.seconds * 1000)}</span>
+    {:else if pomoOn}
       <span class="pomo tnum" in:fade={{ duration: 200 }}>
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
           <circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" stroke-opacity="0.25" stroke-width="2" />
@@ -133,6 +140,37 @@
   }
   .side.right {
     justify-content: flex-end;
+    gap: 7px;
+  }
+  .micoff {
+    display: flex;
+    color: var(--red);
+  }
+  .rec {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--red);
+  }
+  .rec i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: blink 1.2s ease-in-out infinite;
+  }
+  .rec.paused {
+    color: var(--text-2);
+  }
+  .rec.paused i {
+    animation: none;
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0.25;
+    }
   }
   .center {
     flex: 1;

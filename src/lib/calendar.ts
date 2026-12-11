@@ -9,6 +9,20 @@ export interface CalEvent {
   end: number;
   allDay: boolean;
   location: string;
+  /** Alamat rapat daring (Zoom, Meet, Teams) bila ada. */
+  link: string;
+}
+
+const MEETING =
+  /https:\/\/(?:[a-z0-9-]+\.)*(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|meet\.jit\.si|whereby\.com)\/[^\s<>"'\)\]]*/i;
+
+/** Alamat rapat pertama yang ditemukan di antara isian acara. */
+export function meetingLink(...fields: unknown[]): string {
+  for (const f of fields) {
+    const m = typeof f === "string" ? f.match(MEETING) : null;
+    if (m) return m[0].replace(/[.,;]+$/, "");
+  }
+  return "";
 }
 
 /** Ubah isi file iCal menjadi daftar acara dalam rentang waktu (termasuk acara berulang). */
@@ -45,6 +59,12 @@ export function parseIcs(text: string, from: Date, to: Date): CalEvent[] {
       end,
       allDay: s.isDate,
       location: ev.location || "",
+      link: meetingLink(
+        ev.component.getFirstPropertyValue("x-google-conference"),
+        ev.component.getFirstPropertyValue("url"),
+        ev.location,
+        ev.description,
+      ),
     });
   };
 

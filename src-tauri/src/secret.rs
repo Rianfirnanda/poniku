@@ -42,7 +42,11 @@ fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
 }
 
 pub fn load_key(app: &AppHandle) -> Option<String> {
-    let raw = fs::read_to_string(path(app)?).ok()?;
+    load_key_file(&path(app)?)
+}
+
+pub fn load_key_file(file: &std::path::Path) -> Option<String> {
+    let raw = fs::read_to_string(file).ok()?;
     let enc = base64::engine::general_purpose::STANDARD.decode(raw.trim()).ok()?;
     let plain = unprotect(&enc)?;
     let s = String::from_utf8(plain).ok()?;

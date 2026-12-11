@@ -89,14 +89,19 @@ fn api_error(status: u16, v: &Value) -> String {
 #[tauri::command]
 pub async fn gemini_generate(app: AppHandle, model: String, body: Value) -> Result<Value, String> {
     let key = secret::load_key(&app).ok_or("NO_KEY")?;
-    if !valid_model(&model) {
+    generate(&key, &model, &body).await
+}
+
+/// Satu permintaan generateContent. Dipakai juga oleh perekam untuk mengubah suara jadi teks.
+pub async fn generate(key: &str, model: &str, body: &Value) -> Result<Value, String> {
+    if !valid_model(model) {
         return Err("MODEL_NOT_FOUND".into());
     }
     let url = format!("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");
     let resp = client()
         .post(url)
         .header("x-goog-api-key", key)
-        .json(&body)
+        .json(body)
         .send()
         .await
         .map_err(friendly)?;

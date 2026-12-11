@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, State};
+use windows::Win32::Foundation::HWND;
 
 use crate::win;
 
@@ -28,6 +29,11 @@ pub struct HoverState {
     pub ready: AtomicBool,
     pub user_hidden: AtomicBool,
     pub hide_fullscreen: AtomicBool,
+    /// Letak poni di tepi atas: 0 paling kiri, 0,5 tengah, 1 paling kanan.
+    pub pos: Mutex<f64>,
+    /// Poni sedang menyingkir: klik tembus, muncul lagi bila kursor ditahan di tepi atas.
+    pub tucked: AtomicBool,
+    pub dragging: AtomicBool,
 }
 
 impl Default for HoverState {
@@ -38,15 +44,108 @@ impl Default for HoverState {
             ready: AtomicBool::new(false),
             user_hidden: AtomicBool::new(false),
             hide_fullscreen: AtomicBool::new(true),
+            pos: Mutex::new(0.5),
+            tucked: AtomicBool::new(false),
+            dragging: AtomicBool::new(false),
         }
     }
 }
 
+impl HoverState {
+    pub fn pos(&self) -> f64 {
+        self.pos.lock().map(|p| *p).unwrap_or(0.5)
+    }
+
+    pub fn set_pos(&self, v: f64) {
+        if let (true, Ok(mut p)) = (v.is_finite(), self.pos.lock()) {
+            *p = v.clamp(0.0, 1.0);
+        }
+    }
+}
+
+fn notch_hwnd(app: &AppHandle) -> Option<HWND> {
+    let raw = app.get_webview_window("main")?.hwnd().ok()?;
+    Some(win::hwnd(raw.0 as isize))
+}
+
+/// Pindahkan poni. Mengembalikan letak pusatnya di dalam jendela.
 #[tauri::command]
-pub fn set_hit_rect(state: State<HoverState>, rect: HitRect) {
+pub fn set_notch_position(app: AppHandle, pos: f64) -> Option<f64> {
+    let st = app.state::<HoverState>();
+    st.set_pos(pos);
+    win::place_top(notch_hwnd(&app)?, WIN_W, WIN_H, st.pos()).map(|p| p.cx)
+}
+
+/// Posisi baru setelah diseret `dx` piksel; menempel ke tengah bila sudah dekat.
+fn dragged(start: f64, dx: i32, width: i32) -> f64 {
+    let w = f64::from(width.max(1));
+    let pos = (start + f64::from(dx) / w).clamp(0.0, 1.0);
+    if (pos - 0.5).abs() * w < 16.0 {
+        0.5
+    } else {
+        pos
+    }
+}
+
+/// Poni mengikuti kursor selama tombol mouse ditahan, lalu posisi akhirnya dikirim ke tampilan.
+#[tauri::command]
+pub fn drag_notch(app: AppHandle) {
+    if app.state::<HoverState>().dragging.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(move || {
+        let st = app.state::<HoverState>();
+        let start = st.pos();
+        let mut end = start;
+        if let (Some(h), Some((x0, _)), Some(width)) = (notch_hwnd(&app), win::cursor(), win::primary_width()) {
+            while win::primary_button_down() {
+                if let Some((x, _)) = win::cursor() {
+                    st.set_pos(dragged(start, x - x0, width));
+                    if let Some(p) = win::place_top(h, WIN_W, WIN_H, st.pos()) {
+                        end = p.pos;
+                        let _ = app.emit_to("main", "notch-cx", p.cx);
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+        st.set_pos(end);
+        st.dragging.store(false, Ordering::SeqCst);
+        let _ = app.emit_to("main", "notch-dragged", st.pos());
+    });
+}
+
+/// Saat poni menyingkir, kursor harus ditahan sebentar di tepi atas. Mengeklik di sana
+/// (memilih tab) membatalkannya sampai kursor pergi dulu.
+#[derive(Default)]
+struct Dwell {
+    ticks: u32,
+    clicked: bool,
+}
+
+/// 14 putaran, sekitar 0,35 detik.
+const DWELL_TICKS: u32 = 14;
+
+impl Dwell {
+    fn step(&mut self, at_edge: bool, button: bool) -> bool {
+        if !at_edge {
+            *self = Self::default();
+        } else if button {
+            self.clicked = true;
+            self.ticks = 0;
+        } else if !self.clicked {
+            self.ticks += 1;
+        }
+        self.ticks >= DWELL_TICKS
+    }
+}
+
+#[tauri::command]
+pub fn set_hit_rect(state: State<HoverState>, rect: HitRect, tucked: Option<bool>) {
     if let Ok(mut r) = state.rect.lock() {
         *r = rect;
     }
+    state.tucked.store(tucked.unwrap_or(false), Ordering::SeqCst);
 }
 
 #[tauri::command]
@@ -80,6 +179,10 @@ fn run(app: AppHandle) {
     let mut shown = false;
     let mut tick: u64 = 0;
     let mut fullscreen = false;
+    let mut cx = WIN_W / 2.0;
+    let mut covered = false;
+    let mut sent_covered = None;
+    let mut dwell = Dwell::default();
 
     loop {
         std::thread::sleep(Duration::from_millis(25));
@@ -89,8 +192,20 @@ fn run(app: AppHandle) {
         let h = win::hwnd(raw.0 as isize);
         let st = app.state::<HoverState>();
 
-        if tick % 40 == 1 {
-            win::place_top_center(h, WIN_W, WIN_H);
+        let dragging = st.dragging.load(Ordering::SeqCst);
+        if tick % 40 == 1 && !dragging {
+            if let Some(p) = win::place_top(h, WIN_W, WIN_H, st.pos()) {
+                cx = p.cx;
+                let _ = app.emit_to("main", "notch-cx", cx);
+            }
+        }
+        if tick.is_multiple_of(10) && !dragging {
+            covered = win::foreground_under(h, cx).unwrap_or(covered);
+            // Dikirim ulang berkala untuk tampilan yang baru selesai dimuat.
+            if sent_covered != Some(covered) || tick.is_multiple_of(80) {
+                let _ = app.emit_to("main", "covered", covered);
+                sent_covered = Some(covered);
+            }
         }
         if tick.is_multiple_of(12) {
             fullscreen = st.hide_fullscreen.load(Ordering::SeqCst) && win::foreground_fullscreen(h);
@@ -111,6 +226,7 @@ fn run(app: AppHandle) {
             win::keep_topmost(h);
         }
 
+        let tucked = st.tucked.load(Ordering::SeqCst);
         let (inside, on_mascot) = if shown {
             match (win::cursor(), win::window_rect(h), st.rect.lock().ok().map(|r| *r)) {
                 (Some((cx, cy)), Some(wr), Some(r)) => {
@@ -118,9 +234,19 @@ fn run(app: AppHandle) {
                     let lx = (cx - wr.left) as f64 / s;
                     let ly = (cy - wr.top) as f64 / s;
                     let pad = 3.0;
-                    let inside = lx >= r.x - pad && lx <= r.x + r.w + pad && ly >= r.y - 40.0 && ly <= r.y + r.h + pad;
+                    let in_x = lx >= r.x - pad && lx <= r.x + r.w + pad;
+                    let inside = if dragging {
+                        true
+                    } else if tucked && !last_inside {
+                        dwell.step(in_x && (-40.0..=3.0).contains(&ly), win::primary_button_down())
+                    } else {
+                        dwell = Dwell::default();
+                        // Poni yang baru muncul butuh jangkauan setinggi poni kecil.
+                        let reach = if tucked { r.h.max(34.0) } else { r.h };
+                        in_x && ly >= r.y - 40.0 && ly <= r.y + reach + pad
+                    };
                     let m = st.mascot.lock().ok().and_then(|m| *m);
-                    let on_mascot = !inside && m.is_some_and(|m| contains(&m, lx, ly, 2.0));
+                    let on_mascot = !inside && !tucked && m.is_some_and(|m| contains(&m, lx, ly, 2.0));
                     (inside, on_mascot)
                 }
                 _ => (false, false),
@@ -129,7 +255,7 @@ fn run(app: AppHandle) {
             (false, false)
         };
 
-        win::enforce_style(h, !(inside || on_mascot));
+        win::enforce_style(h, tucked || !(inside || on_mascot));
         if inside != last_inside {
             let _ = app.emit_to("main", "pointer", inside);
             last_inside = inside;
@@ -138,5 +264,41 @@ fn run(app: AppHandle) {
             let _ = app.emit_to("main", "mascot-pointer", on_mascot);
             last_mascot = on_mascot;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn muncul_setelah_kursor_ditahan() {
+        let mut d = Dwell::default();
+        for _ in 1..DWELL_TICKS {
+            assert!(!d.step(true, false));
+        }
+        assert!(d.step(true, false));
+    }
+
+    #[test]
+    fn mengeklik_tab_tidak_memunculkan_poni() {
+        let mut d = Dwell::default();
+        assert!(!d.step(true, false));
+        assert!(!d.step(true, true));
+        // Kursor tetap di situ setelah mengeklik: poni tetap menyingkir.
+        for _ in 0..100 {
+            assert!(!d.step(true, false));
+        }
+        // Setelah pergi lalu kembali, bisa dimunculkan lagi.
+        d.step(false, false);
+        assert!((0..DWELL_TICKS).any(|_| d.step(true, false)));
+    }
+
+    #[test]
+    fn seretan_menempel_ke_tengah() {
+        assert_eq!(dragged(0.5, 5, 1366), 0.5);
+        assert_eq!(dragged(0.2, 405, 1366), 0.5);
+        assert!(dragged(0.5, -300, 1366) < 0.3);
+        assert_eq!(dragged(0.5, 5000, 1366), 1.0);
     }
 }

@@ -81,6 +81,24 @@ export interface Settings {
   mascot: Mascot;
   /** Halaman yang disembunyikan dari poni. */
   hiddenPages: string[];
+  /** Notifikasi Windows muncul dari poni. */
+  winNotifications: boolean;
+  /** Isi pesan notifikasi tidak ditampilkan. */
+  hideNotificationText: boolean;
+  /** Indikator saat volume, kecerahan, atau mikrofon diubah. */
+  osd: boolean;
+  downloadAlerts: boolean;
+  meetingReminder: boolean;
+  batteryAlerts: boolean;
+  /** Pengingat istirahat mata tiap sekian menit; 0 = mati. */
+  eyeRestMin: number;
+  recSource: "mic" | "system" | "both";
+  recTranscribe: boolean;
+  recLanguage: "id" | "en" | "auto";
+  /** Letak poni di tepi atas layar: 0 paling kiri, 0.5 tengah, 1 paling kanan. */
+  notchPos: number;
+  /** Poni menyingkir: saat ada jendela di bawahnya, selalu, atau tidak pernah. */
+  autoHide: "covered" | "always" | "off";
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -114,6 +132,18 @@ export const DEFAULT_SETTINGS: Settings = {
   eyes: true,
   mascot: "eyes",
   hiddenPages: [],
+  winNotifications: true,
+  hideNotificationText: false,
+  osd: true,
+  downloadAlerts: true,
+  meetingReminder: true,
+  batteryAlerts: true,
+  eyeRestMin: 0,
+  recSource: "mic",
+  recTranscribe: true,
+  recLanguage: "id",
+  notchPos: 0.5,
+  autoHide: "covered",
 };
 
 export const ACCENTS: Record<Accent, { label: string; color: string }> = {
@@ -187,6 +217,14 @@ export function normalize(raw: unknown): Settings {
   if (!MASCOTS.some((m) => m.id === s.mascot)) s.mascot = "eyes";
   if (!Array.isArray(s.hiddenPages)) s.hiddenPages = [];
   s.hiddenPages = s.hiddenPages.filter((p) => typeof p === "string" && p !== "music");
+  for (const k of ["winNotifications", "hideNotificationText", "osd", "downloadAlerts", "meetingReminder", "batteryAlerts", "recTranscribe"] as const) {
+    if (typeof s[k] !== "boolean") s[k] = DEFAULT_SETTINGS[k];
+  }
+  if (![0, 20, 30, 45, 60].includes(s.eyeRestMin)) s.eyeRestMin = 0;
+  if (!["mic", "system", "both"].includes(s.recSource)) s.recSource = "mic";
+  if (!["id", "en", "auto"].includes(s.recLanguage)) s.recLanguage = "id";
+  s.notchPos = typeof s.notchPos === "number" && Number.isFinite(s.notchPos) ? Math.min(1, Math.max(0, s.notchPos)) : 0.5;
+  if (!["covered", "always", "off"].includes(s.autoHide)) s.autoHide = "covered";
   return s;
 }
 

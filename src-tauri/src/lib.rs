@@ -1,13 +1,21 @@
 mod aicli;
+mod audio;
 mod autostart;
+mod brightness;
 mod clip;
+mod controls;
+mod downloads;
 mod hover;
 mod media;
 mod net;
+mod notifications;
 mod ocr;
+mod osd;
+mod recorder;
 mod secret;
 mod storage;
 mod sysinfo;
+mod transcribe;
 mod win;
 
 use std::sync::atomic::Ordering;
@@ -34,8 +42,21 @@ const OCR_KEYS: [(Modifiers, Code, &str); 3] = [
     (CTRL_ALT, Code::KeyT, "Ctrl + Alt + T"),
 ];
 
+const MIC_KEYS: [(Modifiers, Code, &str); 3] = [
+    (CTRL_ALT, Code::KeyM, "Ctrl + Alt + M"),
+    (CTRL_SHIFT, Code::KeyM, "Ctrl + Shift + M"),
+    (CTRL_ALT, Code::KeyU, "Ctrl + Alt + U"),
+];
+const REC_KEYS: [(Modifiers, Code, &str); 3] = [
+    (CTRL_ALT, Code::KeyR, "Ctrl + Alt + R"),
+    (CTRL_ALT, Code::KeyE, "Ctrl + Alt + E"),
+    (CTRL_ALT, Code::KeyW, "Ctrl + Alt + W"),
+];
+
 static ASK_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static OCR_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static MIC_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static REC_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 #[derive(Default)]
 struct HotkeyStatus(std::sync::Mutex<Vec<HotkeyInfo>>);
@@ -200,8 +221,17 @@ fn set_autostart(app: AppHandle, on: bool) -> Result<(), String> {
 
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
-    // Selain alamat web, hanya halaman privasi kamera Windows yang boleh dibuka.
-    let settings_page = url == "ms-settings:privacy-webcam";
+    // Selain alamat web, hanya halaman Pengaturan Windows berikut yang boleh dibuka.
+    const PAGES: [&str; 7] = [
+        "ms-settings:privacy-webcam",
+        "ms-settings:privacy-microphone",
+        "ms-settings:privacy-notifications",
+        "ms-settings:sound",
+        "ms-settings:display",
+        "ms-settings:network-wifi",
+        "ms-settings:bluetooth",
+    ];
+    let settings_page = PAGES.contains(&url.as_str());
     if !(url.starts_with("https://") || url.starts_with("http://") || settings_page) {
         return Err("alamat tidak valid".into());
     }
@@ -257,9 +287,15 @@ fn log_js(message: String) {
     eprintln!("[cilukba:js] {message}");
 }
 
+fn shut_down(app: &AppHandle) {
+    // Rekaman yang sedang berjalan disimpan dulu.
+    recorder::stop(app);
+    app.exit(0);
+}
+
 #[tauri::command]
 fn quit_app(app: AppHandle) {
-    app.exit(0);
+    shut_down(&app);
 }
 
 struct TrayToggle(CheckMenuItem<tauri::Wry>);
@@ -267,7 +303,12 @@ struct TrayToggle(CheckMenuItem<tauri::Wry>);
 fn register_hotkeys(app: &AppHandle) {
     let gs = app.global_shortcut();
     let mut status = Vec::new();
-    for (action, list, slot) in [("ask", &ASK_KEYS, &ASK_ID), ("ocr", &OCR_KEYS, &OCR_ID)] {
+    for (action, list, slot) in [
+        ("ask", &ASK_KEYS, &ASK_ID),
+        ("ocr", &OCR_KEYS, &OCR_ID),
+        ("mic", &MIC_KEYS, &MIC_ID),
+        ("record", &REC_KEYS, &REC_ID),
+    ] {
         let mut info = HotkeyInfo { action, keys: list[0].2.to_string(), ok: false };
         for (m, c, label) in list.iter() {
             let sc = Shortcut::new(Some(*m), *c);
@@ -305,7 +346,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                     let _ = t.0.set_checked(now);
                 }
             }
-            "quit" => app.exit(0),
+            "quit" => shut_down(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, ev| {
@@ -338,6 +379,13 @@ pub fn run() {
                         let _ = app.emit_to("main", "hotkey", "ask");
                     } else if id == OCR_ID.load(Ordering::SeqCst) {
                         let _ = app.emit_to("main", "hotkey", "ocr");
+                    } else if id == MIC_ID.load(Ordering::SeqCst) {
+                        // Indikator di poni muncul sendiri lewat pemantau mikrofon.
+                        std::thread::spawn(|| {
+                            let _ = controls::toggle_mic_now();
+                        });
+                    } else if id == REC_ID.load(Ordering::SeqCst) {
+                        let _ = app.emit_to("main", "hotkey", "record");
                     }
                 })
                 .build(),
@@ -356,9 +404,12 @@ pub fn run() {
         .manage(clip::ClipState::default())
         .manage(media::MediaCtl::default())
         .manage(HotkeyStatus::default())
+        .manage(recorder::RecorderState::default())
         .invoke_handler(tauri::generate_handler![
             hover::set_hit_rect,
             hover::set_mascot_rect,
+            hover::set_notch_position,
+            hover::drag_notch,
             aicli::ai_cli_status,
             aicli::ai_cli_ask,
             aicli::ai_cli_cancel,
@@ -400,6 +451,27 @@ pub fn run() {
             hotkey_status,
             log_js,
             quit_app,
+            controls::controls_state,
+            controls::set_volume,
+            controls::set_speaker_mute,
+            controls::set_mic_muted,
+            controls::toggle_mic,
+            controls::set_brightness,
+            controls::set_keep_awake,
+            controls::set_radio,
+            controls::lock_screen,
+            controls::take_screenshot,
+            notifications::set_notifications,
+            notifications::notification_access,
+            notifications::open_app,
+            downloads::set_download_alerts,
+            recorder::rec_start,
+            recorder::rec_stop,
+            recorder::rec_pause,
+            recorder::rec_status,
+            recorder::rec_list,
+            recorder::rec_text,
+            recorder::rec_folder,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -415,6 +487,11 @@ pub fn run() {
             app.state::<clip::ClipState>()
                 .enabled
                 .store(flag("clipboardHistory", true), Ordering::SeqCst);
+            notifications::ENABLED.store(flag("winNotifications", true), Ordering::SeqCst);
+            downloads::ENABLED.store(flag("downloadAlerts", true), Ordering::SeqCst);
+            if let Some(pos) = settings.as_ref().and_then(|s| s.get("notchPos")).and_then(|v| v.as_f64()) {
+                app.state::<hover::HoverState>().set_pos(pos);
+            }
 
             // Jalankan bersama Windows: aktif sejak pertama dipakai, kecuali pengguna mematikannya.
             // Entri dipulihkan bila hilang (misalnya setelah dipasang ulang) atau menunjuk lokasi lama.
@@ -435,7 +512,7 @@ pub fn run() {
                 if let Ok(raw) = w.hwnd() {
                     let h = win::hwnd(raw.0 as isize);
                     win::enforce_style(h, true);
-                    win::place_top_center(h, hover::WIN_W, hover::WIN_H);
+                    win::place_top(h, hover::WIN_W, hover::WIN_H, app.state::<hover::HoverState>().pos());
                 }
             }
 
@@ -443,6 +520,9 @@ pub fn run() {
             register_hotkeys(&handle);
             hover::start(handle.clone());
             media::start(handle.clone());
+            osd::start(handle.clone());
+            notifications::start(handle.clone());
+            downloads::start(handle.clone());
             clip::start(handle);
             Ok(())
         })

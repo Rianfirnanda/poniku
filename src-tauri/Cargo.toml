@@ -1,6 +1,6 @@
 [package]
 name = "cilukba"
-version = "1.5.2"
+version = "1.6.0"
 description = "Poni kecil yang hidup di bagian atas layar Windows"
 authors = ["Rianfirnanda"]
 license = "MIT"
@@ -23,6 +23,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 arboard = { version = "3", default-features = false, features = ["image-data"] }
 base64 = "0.22"
 urlencoding = "2"
+png = "0.18"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = [
@@ -50,6 +51,18 @@ windows = { version = "0.61", features = [
   "Win32_Storage_FileSystem",
   "Win32_NetworkManagement_IpHelper",
   "Win32_NetworkManagement_Ndis",
+  "ApplicationModel",
+  "Devices_Radios",
+  "UI_Notifications",
+  "UI_Notifications_Management",
+  "Win32_Media_Audio",
+  "Win32_Media_Audio_Endpoints",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_IO",
+  "Win32_System_Shutdown",
+  "Win32_System_Variant",
+  "Win32_UI_Shell",
 ] }
 
 [profile.release]

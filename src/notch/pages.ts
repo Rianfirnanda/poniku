@@ -11,6 +11,8 @@ import Gauge from "@lucide/svelte/icons/gauge";
 import ScanFace from "@lucide/svelte/icons/scan-face";
 import Wrench from "@lucide/svelte/icons/wrench";
 import Sparkles from "@lucide/svelte/icons/sparkles";
+import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
+import Mic from "@lucide/svelte/icons/mic";
 import type { Panel } from "./state.svelte";
 
 export interface PageDef {
@@ -26,10 +28,12 @@ export interface PageDef {
 
 export const PAGES: PageDef[] = [
   { id: "music", title: "", w: 400, hue: "var(--art-1)", icon: Music },
+  { id: "control", title: "Kontrol", w: 480, hue: "#64a8ff", icon: SlidersVertical },
   { id: "widgets", title: "Widget", w: 430, hue: "#3d8bff", icon: LayoutGrid },
   { id: "today", title: "Hari ini", w: 560, hue: "#ff9f0a", icon: ListChecks },
   { id: "timer", title: "Timer", w: 470, hue: "#ff5e57", icon: Timer },
   { id: "notes", title: "Catatan", w: 470, hue: "#ffd60a", icon: StickyNote },
+  { id: "record", title: "Rekam", w: 480, hue: "#ff453a", icon: Mic },
   { id: "calendar", title: "Kalender", w: 500, hue: "#ff375f", icon: CalendarDays },
   { id: "prayer", title: "Sholat", w: 520, hue: "#30d158", icon: Moon },
   { id: "system", title: "Sistem", w: 470, hue: "#40c8e0", icon: Gauge },

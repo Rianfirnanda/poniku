@@ -17,6 +17,8 @@
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Check from "@lucide/svelte/icons/check";
+  import Bell from "@lucide/svelte/icons/bell";
+  import Mic from "@lucide/svelte/icons/mic";
   import { hotkeyStatus, invoke, listen, openUrl, type HotkeyInfo } from "../lib/api";
   import {
     ACCENTS,
@@ -71,14 +73,16 @@
   import { FONTS, EYE_STYLES, type FontId, type Appearance } from "../lib/settings";
   import { PAGES } from "../notch/pages";
 
-  type Section = "general" | "look" | "ai" | "prayer" | "calendar" | "focus" | "keys" | "about";
+  type Section = "general" | "look" | "notif" | "ai" | "prayer" | "calendar" | "focus" | "record" | "keys" | "about";
   const sections: { id: Section; label: string; icon: typeof Info; color: string }[] = [
     { id: "general", label: "Umum", icon: SlidersHorizontal, color: "#8e8e93" },
     { id: "look", label: "Tampilan", icon: Palette, color: "#0a84ff" },
+    { id: "notif", label: "Notifikasi", icon: Bell, color: "#ff375f" },
     { id: "ai", label: "Tanya AI", icon: Sparkles, color: "#bf5af2" },
     { id: "prayer", label: "Sholat & Cuaca", icon: MoonStar, color: "#30b0c7" },
     { id: "calendar", label: "Kalender", icon: CalendarDays, color: "#ff453a" },
     { id: "focus", label: "Fokus & Air", icon: Timer, color: "#ff9f0a" },
+    { id: "record", label: "Perekam", icon: Mic, color: "#ff453a" },
     { id: "keys", label: "Pintasan", icon: Keyboard, color: "#636366" },
     { id: "about", label: "Tentang", icon: Info, color: "#34c759" },
   ];
@@ -129,6 +133,7 @@
       autostart = await invoke<boolean>("get_autostart").catch(() => false);
       version = await getVersion().catch(() => "");
       hotkeys = await hotkeyStatus();
+      notifAccess = await invoke<string>("notification_access").catch(() => "unknown");
       off = await listen<string>("settings-section", (e) => {
         if (sections.some((x) => x.id === e.payload)) section = e.payload as Section;
       });
@@ -136,6 +141,10 @@
       offData = await listen<{ name: string; value: unknown }>("data-changed", (e) => {
         if (e.payload.name !== "settings") return;
         const n = normalize(e.payload.value);
+        // Posisi dan pilihan perekam bisa diubah langsung dari poni.
+        s.notchPos = n.notchPos;
+        s.recSource = n.recSource;
+        s.recTranscribe = n.recTranscribe;
         if (n.mascot !== s.mascot) {
           s.mascot = n.mascot;
           s.eyes = n.eyes;
@@ -170,6 +179,34 @@
     ["normal", "Normal"],
     ["slow", "Lambat"],
   ];
+  const HIDE: [Settings["autoHide"], string][] = [
+    ["covered", "Saat menghalangi"],
+    ["always", "Selalu"],
+    ["off", "Jangan"],
+  ];
+  const POSITIONS: [number, string][] = [
+    [0.2, "Kiri"],
+    [0.5, "Tengah"],
+    [0.8, "Kanan"],
+  ];
+  const EYE_REST = [0, 20, 30, 45, 60];
+  const REC_SOURCES: [Settings["recSource"], string][] = [
+    ["mic", "Mikrofon"],
+    ["system", "Suara laptop"],
+    ["both", "Keduanya"],
+  ];
+  const REC_LANGS: [Settings["recLanguage"], string][] = [
+    ["id", "Indonesia"],
+    ["en", "Inggris"],
+    ["auto", "Otomatis"],
+  ];
+  const HOTKEY_LABELS: Record<HotkeyInfo["action"], string> = {
+    ask: "Buka Tanya AI",
+    ocr: "Salin teks dari layar",
+    mic: "Bisukan mikrofon",
+    record: "Mulai atau berhenti merekam",
+  };
+  let notifAccess = $state("unknown");
 
   /* ---------- Tampilan ---------- */
   const themes: { id: Theme; label: string; sub: string }[] = [
@@ -351,6 +388,34 @@
                       class:on={s.hoverDelay === v}
                       onclick={() => {
                         s.hoverDelay = v;
+                        save();
+                      }}>{tr(l)}</button
+                    >
+                  {/each}
+                </div>
+              </Row>
+            </div>
+            <div class="group">
+              <Row label={tr("Sembunyikan otomatis")} sub={tr("Poni menyingkir supaya tab browser bisa diklik. Tahan kursor di tepi atas layar untuk memunculkannya.")} stack>
+                <div class="seg">
+                  {#each HIDE as [v, l] (v)}
+                    <button
+                      class:on={s.autoHide === v}
+                      onclick={() => {
+                        s.autoHide = v;
+                        save();
+                      }}>{tr(l)}</button
+                    >
+                  {/each}
+                </div>
+              </Row>
+              <Row label={tr("Posisi poni")} sub={tr("Bisa juga diseret: tahan bagian atas poni lalu geser. Klik dua kali untuk kembali ke tengah.")} stack>
+                <div class="seg">
+                  {#each POSITIONS as [v, l] (v)}
+                    <button
+                      class:on={Math.abs(s.notchPos - v) < 0.02}
+                      onclick={() => {
+                        s.notchPos = v;
                         save();
                       }}>{tr(l)}</button
                     >
@@ -763,12 +828,91 @@
                 <Stepper bind:value={s.waterGoal} min={1} max={20} suffix=" gelas" onchange={save} />
               </Row>
             </div>
+          {:else if section === "notif"}
+            <h1>{tr("Notifikasi")}</h1>
+            <div class="group">
+              <Row label={tr("Notifikasi Windows")} sub={tr("Pesan WhatsApp, email, dan lainnya muncul dari poni.")}>
+                <Toggle label={tr("Notifikasi Windows")} bind:checked={s.winNotifications} onchange={save} />
+              </Row>
+              {#if s.winNotifications && notifAccess === "denied"}
+                <Row label={tr("Izin belum diberikan")} sub={tr("Nyalakan akses notifikasi di Pengaturan Windows.")}>
+                  <button class="btn" onclick={() => openUrl("ms-settings:privacy-notifications")}>{tr("Buka")} <ExternalLink size={12} /></button>
+                </Row>
+              {/if}
+              <Row label={tr("Sembunyikan isi pesan")} sub={tr("Hanya nama aplikasinya yang tampil. Cocok saat layar dilihat orang lain.")}>
+                <Toggle label={tr("Sembunyikan isi pesan")} bind:checked={s.hideNotificationText} onchange={save} />
+              </Row>
+            </div>
+            <div class="group">
+              <Row label={tr("Volume dan kecerahan")} sub={tr("Tampil di poni saat Anda mengubahnya.")}>
+                <Toggle label={tr("Volume dan kecerahan")} bind:checked={s.osd} onchange={save} />
+              </Row>
+              <Row label={tr("Unduhan selesai")} sub={tr("Dengan tombol untuk langsung membuka berkasnya.")}>
+                <Toggle label={tr("Unduhan selesai")} bind:checked={s.downloadAlerts} onchange={save} />
+              </Row>
+              <Row label={tr("Pengingat rapat")} sub={tr("5 menit sebelum acara di kalender, dengan tombol gabung.")}>
+                <Toggle label={tr("Pengingat rapat")} bind:checked={s.meetingReminder} onchange={save} />
+              </Row>
+              <Row label={tr("Peringatan baterai")} sub={tr("Saat charger dipasang dan saat baterai hampir habis.")}>
+                <Toggle label={tr("Peringatan baterai")} bind:checked={s.batteryAlerts} onchange={save} />
+              </Row>
+              <Row label={tr("Istirahat mata")} sub={tr("Ingatkan untuk melihat jauh sebentar, setiap sekian menit.")} stack>
+                <div class="seg">
+                  {#each EYE_REST as v (v)}
+                    <button
+                      class:on={s.eyeRestMin === v}
+                      onclick={() => {
+                        s.eyeRestMin = v;
+                        save();
+                      }}>{v ? `${v} ${tr("mnt")}` : tr("Mati")}</button
+                    >
+                  {/each}
+                </div>
+              </Row>
+            </div>
+          {:else if section === "record"}
+            <h1>{tr("Perekam")}</h1>
+            <div class="group">
+              <Row label={tr("Sumber suara")} sub={tr("Suara laptop berguna untuk merekam rapat atau video.")} stack>
+                <div class="seg">
+                  {#each REC_SOURCES as [v, l] (v)}
+                    <button
+                      class:on={s.recSource === v}
+                      onclick={() => {
+                        s.recSource = v;
+                        save();
+                      }}>{tr(l)}</button
+                    >
+                  {/each}
+                </div>
+              </Row>
+              <Row label={tr("Ubah jadi teks langsung")} sub={tr("Memakai kunci Gemini Anda (bagian Tanya AI).")}>
+                <Toggle label={tr("Ubah jadi teks langsung")} bind:checked={s.recTranscribe} onchange={save} />
+              </Row>
+              <Row label={tr("Bahasa yang diucapkan")}>
+                <div class="seg">
+                  {#each REC_LANGS as [v, l] (v)}
+                    <button
+                      class:on={s.recLanguage === v}
+                      onclick={() => {
+                        s.recLanguage = v;
+                        save();
+                      }}>{tr(l)}</button
+                    >
+                  {/each}
+                </div>
+              </Row>
+              <Row label={tr("Folder rekaman")} sub={tr("Folder Cilukba di dalam Musik.")}>
+                <button class="btn" onclick={() => invoke("rec_folder").catch(() => {})}>{tr("Buka folder")}</button>
+              </Row>
+            </div>
+            <p class="note">{tr("Rekaman disimpan di laptop ini. Bila teks langsung aktif, potongan suaranya dikirim ke Google untuk diubah menjadi teks.")}</p>
           {:else if section === "keys"}
             <h1>{tr("Pintasan")}</h1>
             <div class="group">
               {#each hotkeys as h (h.keys)}
                 <Row
-                  label={h.action === "ask" ? tr("Buka Tanya AI") : tr("Salin teks dari layar")}
+                  label={tr(HOTKEY_LABELS[h.action])}
                   sub={h.ok ? undefined : tr("Semua kombinasi sedang dipakai aplikasi lain. Tutup aplikasi itu, lalu jalankan ulang Cilukba.")}
                 >
                   <span class="keys">

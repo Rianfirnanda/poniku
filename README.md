@@ -6,6 +6,8 @@
 
 Cilukba! Poni hitam kecil di bagian atas layar Windows yang bersembunyi lalu muncul saat Anda menyentuhnya. (Dulu bernama Poniku.) Saat diam, poni menampilkan jam, lagu yang sedang diputar, baris lirik, atau hitung mundur Pomodoro. Arahkan kursor ke poni, poni akan melebar dengan animasi pegas: jam dan baterai di atas, halaman di tengah, dan titik halaman di bawah. Geser dua jari di touchpad, putar roda mouse, tekan panah kiri dan kanan, atau klik tombol panah di bagian bawah untuk berpindah halaman. Setiap halaman punya warna khasnya sendiri.
 
+**Tidak menghalangi.** Saat ada jendela di bawahnya (misalnya tab Chrome), poni menyingkir jadi garis tipis dan klik Anda tembus ke tab. Tahan kursor sebentar di tepi atas layar untuk memunculkannya. Posisinya juga bisa digeser: tahan bagian atas poni lalu seret ke kiri atau kanan, dan klik dua kali untuk kembali ke tengah.
+
 ### Tema poni
 
 Pilih tokoh yang tinggal di poni: laba-laba merah yang bergelantungan di benang, kucing oranye yang berpegangan di tepi poni, kelelawar yang tidur terbalik, robot kecil yang menggantung dengan satu tangan, atau hantu yang mengintip dari balik poni. Semua tokoh digambar khusus untuk Cilukba.
@@ -58,8 +60,8 @@ Buka halaman [Releases](https://github.com/Rianfirnanda/cilukba/releases/latest)
 
 | Berkas | Untuk |
 | --- | --- |
-| `Cilukba_1.5.2_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
-| `Cilukba_1.5.2_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
+| `Cilukba_1.6.0_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
+| `Cilukba_1.6.0_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
 
 **Sudah memakai Poniku?** Cukup jalankan pemasang Cilukba. Poniku lama dicopot otomatis, sedangkan pengaturan dan data Anda tetap ada.
 
@@ -68,6 +70,18 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 > Cilukba belum ditandatangani sertifikat berbayar, jadi Windows SmartScreen bisa menampilkan peringatan "Windows protected your PC". Klik **More info**, lalu **Run anyway**. Kode sumbernya terbuka di repositori ini.
 
 ## Fitur
+
+**Notifikasi dari poni.** Pesan WhatsApp, email, dan notifikasi Windows lainnya muncul dari poni dengan tombol untuk membuka aplikasinya. Isi pesan bisa disembunyikan saat layar dilihat orang lain. Ada juga kabar unduhan selesai, pengingat rapat 5 menit sebelumnya dengan tombol gabung (Zoom, Meet, Teams), peringatan baterai, dan pengingat istirahat mata.
+
+![Notifikasi](docs/notifikasi.png)
+
+**Panel Kontrol.** Volume, kecerahan, mikrofon, Wi-Fi, Bluetooth, dan layar tetap menyala dalam satu halaman, plus tangkap layar dan kunci layar. Setiap kali volume atau kecerahan berubah, poni menampilkan indikatornya.
+
+![Panel Kontrol](docs/kontrol.png)
+
+**Perekam dan teks langsung.** Rekam mikrofon, suara laptop (untuk rapat daring atau video), atau keduanya sekaligus. Ucapan langsung menjadi teks memakai kunci Gemini Anda. Rekaman disimpan di folder Musik\Cilukba beserta teksnya, dan tetap berjalan walaupun poni ditutup.
+
+![Perekam](docs/rekam.png)
 
 **Musik dan lirik.** Membaca lagu dari Spotify, YouTube di browser, Media Player, dan pemutar lain yang terhubung ke kontrol media Windows. Ada sampul album, tombol putar/jeda/lewati, penggeser posisi lagu dengan sisa waktu, serta lirik yang berjalan di samping pemutar. Warna sampul memancar lembut dari dasar poni.
 
@@ -112,7 +126,7 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 - Shelf: seret berkas ke poni untuk disimpan sementara. Klik untuk membuka, atau tampilkan di foldernya.
 - Teks dari layar (OCR): pilih area di layar, teksnya langsung tersalin. Dibaca oleh Windows, tanpa internet.
 
-**Lainnya.** Mode terang dan gelap, bahasa Indonesia atau Inggris, enam pilihan huruf, lima bentuk mata, tiga tema (macOS, Hitam, dan Warna sampul yang mengikuti warna album), delapan warna aksen, enam tema tokoh (atau poni polos), halaman yang bisa disembunyikan, sembunyi otomatis saat aplikasi layar penuh, ikon di system tray, dan berjalan otomatis saat Windows menyala.
+**Lainnya.** Mode terang dan gelap, bahasa Indonesia atau Inggris, enam pilihan huruf, lima bentuk mata, tiga tema (macOS, Hitam, dan Warna sampul yang mengikuti warna album), delapan warna aksen, enam tema tokoh (atau poni polos), halaman yang bisa disembunyikan, posisi yang bisa digeser, sembunyi otomatis saat menghalangi atau saat aplikasi layar penuh, ikon di system tray, dan berjalan otomatis saat Windows menyala.
 
 ![Pengaturan](docs/pengaturan.png)
 
@@ -122,13 +136,15 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 | --- | --- |
 | `Ctrl + Alt + Spasi` | Buka Tanya AI dari mana saja |
 | `Ctrl + Alt + O` | Salin teks dari layar |
+| `Ctrl + Alt + M` | Bisukan atau aktifkan mikrofon |
+| `Ctrl + Alt + R` | Mulai atau berhenti merekam |
 | `Esc` | Tutup poni |
 | `Kiri` / `Kanan` | Pindah halaman |
 | `1` sampai `9` | Lompat ke halaman ke-n |
 | Klik tanggal di poni | Buka Kalender |
 | Roda mouse di atas poni | Pindah halaman |
 
-Bila sebuah kombinasi sudah dipakai aplikasi lain, Cilukba otomatis memakai cadangannya (`Ctrl + Alt + A` untuk Tanya, `Ctrl + Shift + O` untuk OCR). Pintasan yang aktif bisa dilihat di Pengaturan > Pintasan.
+Bila sebuah kombinasi sudah dipakai aplikasi lain, Cilukba otomatis memakai cadangannya (misalnya `Ctrl + Alt + A` untuk Tanya, `Ctrl + Shift + O` untuk OCR). Pintasan yang aktif bisa dilihat di Pengaturan > Pintasan.
 
 ## Menghubungkan Gemini
 
@@ -160,11 +176,11 @@ Cilukba tidak memakai akun, tidak mengirim data pemakaian, dan tidak memasang pe
 | [MET Norway](https://api.met.no) | Cuaca (CC BY 4.0) |
 | [Open-Meteo](https://open-meteo.com) | Pencarian nama kota |
 | [ExchangeRate-API](https://www.exchangerate-api.com), [Frankfurter](https://frankfurter.dev) | Kurs mata uang |
-| [Google Gemini](https://ai.google.dev) | Tanya AI dan terjemahan, dengan kunci Anda |
+| [Google Gemini](https://ai.google.dev) | Tanya AI dan terjemahan, dengan kunci Anda. Bila teks langsung di Perekam aktif, potongan suaranya juga dikirim ke sini |
 | Claude Code atau Codex | Tanya AI dan terjemahan, lewat akun yang masuk di program itu (bila dipilih) |
 | Alamat iCal Anda | Kalender |
 
-Gambar dari Cermin tidak pernah dikirim ke mana pun. Kamera hanya menyala selama halaman Cermin terbuka, dan foto hanya tersimpan bila Anda menekan tombol foto.
+Notifikasi Windows hanya dibaca untuk ditampilkan di poni; tidak disimpan dan tidak dikirim ke mana pun. Gambar dari Cermin tidak pernah dikirim ke mana pun. Kamera hanya menyala selama halaman Cermin terbuka, dan foto hanya tersimpan bila Anda menekan tombol foto.
 
 ## Membangun dari kode sumber
 

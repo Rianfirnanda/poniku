@@ -7,8 +7,10 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
+    GetClassNameW, GetCursorPos, GetForegroundWindow, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, IsIconic,
+    SM_SWAPBUTTON,
     GetWindowThreadProcessId, IsWindowVisible, SetWindowLongPtrW, SetWindowPos, ShowWindow,
     GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE,
     SW_SHOWNOACTIVATE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, IsWindow,
@@ -59,25 +61,98 @@ pub fn scale_for(h: HWND) -> f64 {
     monitor_scale(m)
 }
 
-/// Letakkan jendela di tengah atas monitor utama. Mengembalikan true jika dipindah.
-pub fn place_top_center(h: HWND, logical_w: f64, logical_h: f64) -> bool {
+/// Jarak terdekat pusat poni dari tepi layar (satuan logis), supaya poni kecil tetap utuh.
+const EDGE: f64 = 110.0;
+/// Setengah lebar poni kecil dan kedalaman yang ditutupinya (satuan logis).
+const PILL_HALF: f64 = 100.0;
+const PILL_DEPTH: f64 = 24.0;
+
+fn primary() -> Option<(RECT, f64)> {
     let m = unsafe { MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY) };
-    let Some(mi) = monitor_info(m) else { return false };
-    let s = monitor_scale(m);
-    let rc = mi.rcMonitor;
+    Some((monitor_info(m)?.rcMonitor, monitor_scale(m)))
+}
+
+/// Letak kiri jendela dan pusat poni (piksel). Jendela tidak keluar layar,
+/// poni digambar bergeser di dalamnya.
+fn layout(left: i32, width: i32, win_w: i32, pos: f64, scale: f64) -> (i32, i32) {
+    let edge = ((EDGE * scale).round() as i32).min(width / 2);
+    let center = left + (pos.clamp(0.0, 1.0) * f64::from(width)).round() as i32;
+    let center = center.clamp(left + edge, left + width - edge);
+    let x = if win_w >= width {
+        left + (width - win_w) / 2
+    } else {
+        (center - win_w / 2).clamp(left, left + width - win_w)
+    };
+    (x, center)
+}
+
+/// Hasil penempatan jendela.
+pub struct Placement {
+    /// Pusat poni di dalam jendela (satuan logis).
+    pub cx: f64,
+    /// Posisi yang benar-benar dipakai, 0 paling kiri sampai 1 paling kanan.
+    pub pos: f64,
+}
+
+/// Letakkan jendela di tepi atas monitor utama dengan pusat poni di `pos` lebar layar.
+pub fn place_top(h: HWND, logical_w: f64, logical_h: f64, pos: f64) -> Option<Placement> {
+    let (rc, s) = primary()?;
+    let width = (rc.right - rc.left).max(1);
     let pw = (logical_w * s).round() as i32;
     let ph = (logical_h * s).round() as i32;
-    let x = rc.left + ((rc.right - rc.left) - pw) / 2;
+    let (x, center) = layout(rc.left, width, pw, pos, s);
     let y = rc.top;
-    if let Some(cur) = window_rect(h) {
-        if cur.left == x && cur.top == y && cur.right - cur.left == pw && cur.bottom - cur.top == ph {
-            return false;
+    let moved = window_rect(h)
+        .is_none_or(|c| c.left != x || c.top != y || c.right - c.left != pw || c.bottom - c.top != ph);
+    if moved {
+        unsafe {
+            let _ = SetWindowPos(h, Some(HWND_TOPMOST), x, y, pw, ph, SWP_NOACTIVATE);
         }
     }
-    unsafe {
-        let _ = SetWindowPos(h, Some(HWND_TOPMOST), x, y, pw, ph, SWP_NOACTIVATE);
+    Some(Placement { cx: f64::from(center - x) / s, pos: f64::from(center - rc.left) / f64::from(width) })
+}
+
+/// Lebar monitor utama dalam piksel.
+pub fn primary_width() -> Option<i32> {
+    primary().map(|(r, _)| r.right - r.left)
+}
+
+/// Tombol utama mouse sedang ditekan (mengikuti pengaturan kidal).
+pub fn primary_button_down() -> bool {
+    let swapped = unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0;
+    let key = if swapped { VK_RBUTTON } else { VK_LBUTTON };
+    unsafe { GetAsyncKeyState(i32::from(key.0)) < 0 }
+}
+
+/// Jendela dianggap berada di bawah poni bila bagian atasnya (judul atau tab) tertutup.
+fn covers(w: &RECT, left: i32, right: i32, y: i32) -> bool {
+    w.top < y && w.bottom > y && w.left < right && w.right > left
+}
+
+/// Apakah jendela aktif berada tepat di bawah poni, misalnya deretan tab browser.
+/// `None` bila tidak bisa dinilai (yang aktif poni sendiri, taskbar, atau Alt+Tab).
+pub fn foreground_under(ours: HWND, notch_cx: f64) -> Option<bool> {
+    let fg = unsafe { GetForegroundWindow() };
+    if fg.is_invalid() || fg == ours {
+        return None;
     }
-    true
+    match class_name(fg).as_str() {
+        "Progman" | "WorkerW" => return Some(false),
+        "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "MultitaskingViewFrame" | "XamlExplorerHostIslandWindow"
+        | "ForegroundStaging" => return None,
+        _ => {}
+    }
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(fg, Some(&mut pid)) };
+    // Jendela Pengaturan milik sendiri tidak membuat poni menyingkir.
+    if pid == unsafe { GetCurrentProcessId() } || unsafe { IsIconic(fg) }.as_bool() {
+        return Some(false);
+    }
+    let (me, other) = (window_rect(ours)?, window_rect(fg)?);
+    let s = scale_for(ours);
+    let x = me.left + (notch_cx * s) as i32;
+    let half = (PILL_HALF * s) as i32;
+    Some(covers(&other, x - half, x + half, me.top + (PILL_DEPTH * s) as i32))
 }
 
 pub fn keep_topmost(h: HWND) {
@@ -194,5 +269,30 @@ pub fn release_focus(ours: HWND) {
         unsafe {
             let _ = SetForegroundWindow(prev);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn jendela_tetap_di_dalam_layar() {
+        // Layar 1366 piksel, jendela poni 760.
+        assert_eq!(layout(0, 1366, 760, 0.5, 1.0), (303, 683));
+        assert_eq!(layout(0, 1366, 760, 0.0, 1.0), (0, 110));
+        assert_eq!(layout(0, 1366, 760, 1.0, 1.0), (606, 1256));
+        // Layar kedua di sebelah kiri dengan skala 150%.
+        assert_eq!(layout(-1920, 1920, 1140, 0.0, 1.5), (-1920, -1755));
+    }
+
+    #[test]
+    fn tab_browser_dianggap_di_bawah_poni() {
+        let rect = |left, top, right, bottom| RECT { left, top, right, bottom };
+        let (l, r, y) = (583, 783, 24);
+        assert!(covers(&rect(-8, -8, 1374, 736), l, r, y), "jendela dimaksimalkan");
+        assert!(covers(&rect(0, 0, 683, 728), l, r, y), "menempel di separuh kiri");
+        assert!(!covers(&rect(0, 0, 500, 728), l, r, y), "tidak sampai ke bawah poni");
+        assert!(!covers(&rect(200, 120, 1100, 700), l, r, y), "jendela biasa di tengah layar");
     }
 }

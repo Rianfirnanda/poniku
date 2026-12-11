@@ -28,3 +28,15 @@ export function fileExt(path: string) {
   const i = n.lastIndexOf(".");
   return i > 0 ? n.slice(i + 1).toLowerCase() : "";
 }
+
+/** Ukuran berkas yang mudah dibaca: 820 KB, 12,4 MB. */
+export function fileSize(bytes: number) {
+  const units = ["B", "KB", "MB", "GB"];
+  let v = Math.max(0, bytes);
+  let i = 0;
+  while (v >= 1000 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${new Intl.NumberFormat(locale(), { maximumFractionDigits: v < 100 && i > 0 ? 1 : 0 }).format(v)} ${units[i]}`;
+}

@@ -1,15 +1,17 @@
 <script lang="ts">
   import { tr, setLang } from "../lib/i18n.svelte";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { isLight, applyFont } from "../lib/appearance.svelte";
   import { fly } from "svelte/transition";
   import { quintOut } from "svelte/easing";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { getCurrentWebview } from "@tauri-apps/api/webview";
   import { invoke, listen } from "../lib/api";
-  import { ACCENTS } from "../lib/settings";
+  import { ACCENTS, saveSettings, type Settings } from "../lib/settings";
   import { fileName } from "../lib/format";
-  import { store, initStore, showToast, saveShelf, dismissToast, showPeek, react, timerToggle, timerReset } from "./state.svelte";
+  import { store, initStore, showToast, saveShelf, dismissToast, holdToast, isPopup, showPeek, react, timerToggle, timerReset, type PopupAction } from "./state.svelte";
+  import { initAlerts } from "./alerts";
+  import { rec, initRecording, toggleRecording } from "./recording.svelte";
   import { checkPrayerReminder } from "./prayerState.svelte";
   import { askState } from "./panels/askState.svelte";
   import { startOcr } from "./actions";
@@ -18,6 +20,8 @@
   import Collapsed from "./Collapsed.svelte";
   import Peek from "./Peek.svelte";
   import Toast from "./Toast.svelte";
+  import Popup from "./Popup.svelte";
+  import Osd from "./Osd.svelte";
   import Header from "./Header.svelte";
   import Dots from "./Dots.svelte";
   import Music from "./panels/Music.svelte";
@@ -31,18 +35,27 @@
   import Notes from "./panels/Notes.svelte";
   import System from "./panels/System.svelte";
   import Mirror from "./panels/Mirror.svelte";
+  import Control from "./panels/Control.svelte";
+  import Record from "./panels/Record.svelte";
   import { auditLayout } from "./audit";
   import Mascot from "./mascots/Mascot.svelte";
 
   const WIN_W = 760;
   const WIN_H = 620;
-  const CX = WIN_W / 2;
   const IDLE_H = 30;
   const GAP = 10;
   const PEEK = { w: 380, h: 66 };
   const TOAST = { w: 380, h: 64 };
+  const OSD = { w: 300, h: 44 };
+  const POPUP_W = 420;
+  /** Poni yang menyingkir: tinggal garis tipis di tepi atas. */
+  const TUCKED = { w: 64, h: 5 };
 
   let contentH = $state(180);
+  let popupH = $state(96);
+  // Pusat poni di dalam jendela. Bergeser bila poni dipindah ke dekat tepi layar.
+  let cx = $state(WIN_W / 2);
+  let moving = $state(false);
   let collapsedW = $state(170);
   let ready = $state(false);
   // Latar wallpaper khusus peragaan, supaya rekaman tidak memuat isi layar pengguna.
@@ -53,7 +66,14 @@
   const lightOn = $derived(isLight(store.settings.appearance));
   $effect(() => applyFont(store.settings.font));
   $effect(() => setLang(store.settings.language));
-  const mode = $derived(store.open ? "open" : store.toast ? "toast" : store.peek ? "peek" : "idle");
+  const popup = $derived(store.toast && isPopup(store.toast) ? store.toast : null);
+  const hideAway = $derived(
+    store.settings.autoHide === "always" || (store.settings.autoHide === "covered" && store.covered),
+  );
+  const mode = $derived(
+    store.open ? "open" : store.osd ? "osd" : popup ? "popup" : store.toast ? "toast" : store.peek && !hideAway ? "peek" : "idle",
+  );
+  const tucked = $derived(hideAway && mode === "idle" && !store.hovered && !moving);
   const askMode = $derived(mode === "open" && store.panel === "ask");
   const touched = $derived(mode === "idle" && store.hovered && !suppressHover);
 
@@ -71,8 +91,11 @@
 
   const size = $derived.by(() => {
     if (mode === "open") return { w: pageW, h: Math.min(WIN_H - GAP - 30, Math.max(askMode ? 52 : 120, Math.ceil(contentH))) };
+    if (mode === "osd") return OSD;
+    if (mode === "popup") return { w: POPUP_W, h: Math.ceil(popupH) };
     if (mode === "toast") return TOAST;
     if (mode === "peek") return PEEK;
+    if (tucked) return TUCKED;
     const w = Math.round(collapsedW);
     return touched ? { w: w + 14, h: IDLE_H + 4 } : { w, h: IDLE_H };
   });
@@ -113,6 +136,9 @@
     const c = clamp(x);
     return c * c * (3 - 2 * c);
   };
+  /** Pusat poni selebar `w` supaya seluruhnya tetap di dalam jendela. */
+  const fit = (w: number) => Math.max(w / 2 + 12, Math.min(WIN_W - w / 2 - 12, cx));
+
   const geo = $derived.by(() => {
     const w = Math.max(1, Math.min(WIN_W - 40, W.x));
     const h = Math.max(0.01, Math.min(WIN_H - GAP - 4, H.x));
@@ -124,8 +150,9 @@
     const ear = Math.max(0, Math.min(9 + 11 * t, h - r)) * (1 - clamp(d * 2.2));
     const rt = Math.min(r, h / 2) * clamp(q);
     const dy = GAP * q;
-    const x0 = CX - w / 2;
-    const x1 = CX + w / 2;
+    const mid = fit(w);
+    const x0 = mid - w / 2;
+    const x1 = mid + w / 2;
     let path: string;
     if (rt > 0.01) {
       path =
@@ -139,20 +166,21 @@
         `V${h - r}A${r} ${r} 0 0 1 ${x1 - r} ${h}H${x0 + r}A${r} ${r} 0 0 1 ${x0} ${h - r}` +
         `V${e}A${e} ${e} 0 0 0 ${x0 - e} 0Z`;
     }
-    return { w, h, r, rt, dy, x0, path };
+    return { w, h, r, rt, dy, x0, mid, path };
   });
 
   // Maskot bergantung di tepi bawah poni, di bagian datar sebelah kanan.
   const mascotKind = $derived(store.settings.mascot === "eyes" || store.settings.mascot === "none" ? null : store.settings.mascot);
-  const anchorX = $derived(CX + geo.w / 2 - Math.max(geo.r, 12) - 26);
+  const anchorX = $derived(geo.mid + geo.w / 2 - Math.max(geo.r, 12) - 26);
   const anchorY = $derived(geo.dy + geo.h - 1);
 
   // Area sentuh mengikuti bentuk tujuan, bukan bentuk yang sedang beranimasi.
   $effect(() => {
     const t = size;
     const dy = askMode ? GAP : 0;
+    // Saat menyingkir, daerah pemunculnya tetap selebar poni kecil agar mudah dituju.
     const w = mode === "idle" ? Math.max(t.w, collapsedW + 14) : t.w;
-    invoke("set_hit_rect", { rect: { x: (WIN_W - w) / 2, y: 0, w, h: t.h + dy } }).catch(() => {});
+    invoke("set_hit_rect", { rect: { x: fit(w) - w / 2, y: 0, w, h: t.h + dy }, tucked }).catch(() => {});
   });
 
   const accent = $derived(store.settings.theme === "artwork" ? "var(--art-1)" : ACCENTS[store.settings.accent].color);
@@ -190,23 +218,65 @@
   let openTimer: ReturnType<typeof setTimeout> | undefined;
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
   const delays = { fast: 30, normal: 120, slow: 360 } as const;
-  const keepOpen = $derived(store.pinned || store.dragging || store.keyboard);
+  const keepOpen = $derived(store.pinned || store.dragging || store.keyboard || store.sliding);
+  // Menyentuh popup tidak membuka poni, supaya tombolnya bisa ditekan.
+  const overPopup = $derived(!!popup && !store.open);
 
   $effect(() => {
     if (!store.hovered) suppressHover = false;
   });
 
   $effect(() => {
-    const want = (store.hovered && !suppressHover) || keepOpen;
+    const want = (store.hovered && !suppressHover && !overPopup) || keepOpen;
     const isOpen = store.open;
     clearTimeout(openTimer);
     clearTimeout(closeTimer);
+    if (moving) return;
     if (want && !isOpen) {
-      openTimer = setTimeout(() => (store.open = true), keepOpen ? 0 : delays[store.settings.hoverDelay]);
+      // Poni yang menyingkir sudah menunggu kursor ditahan, jadi langsung dibuka.
+      const delay = keepOpen ? 0 : delays[hideAway ? "fast" : store.settings.hoverDelay];
+      openTimer = setTimeout(() => (store.open = true), delay);
     } else if (!want && isOpen) {
       closeTimer = setTimeout(close, 300);
     }
   });
+
+  // Popup tidak hilang selama kursor ada di atasnya.
+  const held = $derived(mode === "popup" && store.hovered);
+  let wasHeld = false;
+  $effect(() => {
+    const h = held;
+    if (h === wasHeld) return;
+    wasHeld = h;
+    untrack(() => holdToast(h));
+  });
+
+  /** Setelah popup ditutup, poni jangan langsung terbuka karena kursor masih di situ. */
+  function closePopup() {
+    if (!store.open && store.hovered) suppressHover = true;
+    dismissToast();
+  }
+  function runAction(a: PopupAction) {
+    a.run();
+    closePopup();
+  }
+
+  $effect(() => {
+    const enabled = store.settings.winNotifications;
+    if (ready) invoke("set_notifications", { enabled }).catch(() => {});
+  });
+  $effect(() => {
+    const enabled = store.settings.downloadAlerts;
+    if (ready) invoke("set_download_alerts", { enabled }).catch(() => {});
+  });
+
+  async function recordHotkey() {
+    const was = rec.active;
+    await toggleRecording();
+    if (!was && rec.active && !(store.open && store.panel === "record")) {
+      showToast({ icon: "check", title: tr("Mulai merekam"), body: tr("Tekan tombol yang sama untuk berhenti."), tone: "green" }, 2600);
+    }
+  }
 
   function close() {
     store.open = false;
@@ -295,7 +365,51 @@
   }
   function onPointerDown(e: PointerEvent) {
     if (isField(e.target)) invoke("focus_notch").catch(() => {});
+    wasMoved = false;
+    press = e.button === 0 && grabbable(e.target) ? e.screenX : null;
   }
+
+  // Tahan bagian atas poni lalu geser untuk memindahkannya ke kiri atau kanan.
+  let press: number | null = null;
+  let wasMoved = false; // klik di akhir geseran diabaikan
+
+  function grabbable(t: EventTarget | null) {
+    if (!(t instanceof Element) || askMode || isField(t)) return false;
+    if (mode === "idle") return true;
+    return mode === "open" && !!t.closest(".hdr-wrap") && !t.closest(".hbtn");
+  }
+  function onDragMove(e: PointerEvent) {
+    if (press === null) return;
+    if (!(e.buttons & 1)) {
+      press = null;
+    } else if (Math.abs(e.screenX - press) > 6) {
+      press = null;
+      moving = wasMoved = true;
+      invoke("drag_notch").catch(() => (moving = false));
+    }
+  }
+  function swallowClick(e: MouseEvent) {
+    if (!wasMoved) return;
+    wasMoved = false;
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  function placeNotch(pos: number) {
+    store.settings = { ...store.settings, notchPos: pos };
+    saveSettings($state.snapshot(store.settings) as Settings).catch(() => {});
+  }
+  /** Klik dua kali di bagian atas poni: kembali ke tengah. */
+  function recenter(e: MouseEvent) {
+    if (e.target instanceof Element && !e.target.closest("button")) placeNotch(0.5);
+  }
+
+  $effect(() => {
+    const pos = store.settings.notchPos;
+    if (!ready) return;
+    invoke<number | null>("set_notch_position", { pos })
+      .then((v) => typeof v === "number" && (cx = v))
+      .catch(() => {});
+  });
 
   /** Peragaan otomatis untuk memeriksa animasi (hanya versi pengembangan). */
   let demoAlive = true;
@@ -433,6 +547,16 @@
         }),
       );
       offs.push(
+        await listen<number>("notch-cx", (e) => (cx = e.payload)),
+        await listen<boolean>("covered", (e) => {
+          if (!demo) store.covered = e.payload;
+        }),
+        await listen<number>("notch-dragged", (e) => {
+          moving = false;
+          placeNotch(e.payload);
+        }),
+      );
+      offs.push(
         await listen<string>("hotkey", async (e) => {
           if (e.payload === "ask") {
             store.panel = "ask";
@@ -442,6 +566,8 @@
             window.dispatchEvent(new CustomEvent("cilukba:focus-ask"));
           } else if (e.payload === "ocr") {
             startOcr();
+          } else if (e.payload === "record") {
+            recordHotkey();
           }
         }),
       );
@@ -481,6 +607,7 @@
       );
       const reminder = setInterval(checkPrayerReminder, 15_000);
       offs.push(() => clearInterval(reminder));
+      offs.push(await initAlerts(), await initRecording());
       await document.fonts.ready;
       ready = true;
       await tick();
@@ -497,7 +624,7 @@
   });
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onpointermove={onDragMove} onpointerup={() => (press = null)} />
 
 <div
   class="notch-root"
@@ -510,12 +637,14 @@
   {#if studio}<div class="studio" aria-hidden="true"></div>{/if}
 
   {#if ready && mascotKind}
-    {#key mascotKind}
-      <Mascot kind={mascotKind} ax={anchorX} ay={anchorY} winW={WIN_W} winH={WIN_H} />
-    {/key}
+    <div class="mascot-wrap" class:away={tucked}>
+      {#key mascotKind}
+        <Mascot kind={mascotKind} ax={anchorX} ay={anchorY} winW={WIN_W} winH={WIN_H} />
+      {/key}
+    </div>
   {/if}
 
-  <svg class="shape" class:lifted={mode !== "idle"} width={WIN_W} height={WIN_H} viewBox="0 0 {WIN_W} {WIN_H}" aria-hidden="true">
+  <svg class="shape" class:lifted={mode !== "idle"} class:recording={tucked && rec.active} width={WIN_W} height={WIN_H} viewBox="0 0 {WIN_W} {WIN_H}" aria-hidden="true">
     <defs>
       <linearGradient id="rimGrad" x1="0" x2="1" y1="0" y2="0">
         <stop offset="0" stop-color="#19b8ff" />
@@ -534,6 +663,7 @@
     class:ready
     class:open={mode === "open"}
     class:ask={askMode}
+    class:moving
     role="presentation"
     style:left="{geo.x0}px"
     style:top="{geo.dy}px"
@@ -543,6 +673,7 @@
     onfocusin={onFocusIn}
     onfocusout={onFocusOut}
     onpointerdown={onPointerDown}
+    onclickcapture={swallowClick}
     onwheel={onWheel}
   >
     <!-- Cahaya warna sampul yang naik dari bawah saat lagu diputar. -->
@@ -553,7 +684,7 @@
     <!-- Warna khas tiap halaman berpendar lembut dari sudut. -->
     <div class="pageglow" class:on={mode === "open" && !askMode && store.panel !== "music"} style:--page={page.hue}></div>
 
-    <div class="layer mini" class:show={mode === "idle"}>
+    <div class="layer mini" class:show={mode === "idle" && !tucked}>
       <Collapsed bind:width={collapsedW} touched={touched} />
     </div>
 
@@ -565,10 +696,25 @@
       {#if store.toast && mode === "toast"}<Toast t={store.toast} />{/if}
     </div>
 
+    <div class="layer popup-layer" class:show={mode === "popup"} inert={mode !== "popup"}>
+      {#if popup && !store.open}
+        {#key popup.id}
+          <div bind:clientHeight={popupH}>
+            <Popup t={popup} ondismiss={closePopup} onaction={runAction} />
+          </div>
+        {/key}
+      {/if}
+    </div>
+
+    <div class="layer osd-layer" class:show={mode === "osd"}>
+      {#if store.osd}<Osd o={store.osd} />{/if}
+    </div>
+
     <div class="layer full" class:show={mode === "open"} inert={mode !== "open"}>
       <div class="inner" style:width="{pageW}px" bind:clientHeight={contentH}>
         {#if !askMode}
-          <div class="hdr-wrap"><Header title={tr(page.title)} hue={page.hue} icon={page.icon} compact={pageW < 480} /></div>
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div class="hdr-wrap" ondblclick={recenter}><Header title={tr(page.title)} hue={page.hue} icon={page.icon} compact={pageW < 480} /></div>
         {/if}
 
         <section class="pages">
@@ -594,6 +740,10 @@
                 <System />
               {:else if store.panel === "mirror"}
                 <Mirror />
+              {:else if store.panel === "control"}
+                <Control />
+              {:else if store.panel === "record"}
+                <Record />
               {:else}
                 <Tools />
               {/if}
@@ -602,8 +752,12 @@
         </section>
 
         {#if store.toast && mode === "open"}
-          <div class="inline-toast" transition:fly={{ y: 8, duration: 220 }}>
-            <Toast t={store.toast} compact ondismiss={dismissToast} />
+          <div class="inline-toast" class:card={!!popup} transition:fly={{ y: 8, duration: 220 }}>
+            {#if popup}
+              <Popup t={popup} ondismiss={closePopup} onaction={runAction} />
+            {:else}
+              <Toast t={store.toast} compact ondismiss={dismissToast} />
+            {/if}
           </div>
         {/if}
 
@@ -621,6 +775,16 @@
     position: fixed;
     inset: 0;
     pointer-events: none;
+  }
+
+  .mascot-wrap {
+    transition:
+      opacity 0.25s ease,
+      visibility 0.25s;
+  }
+  .mascot-wrap.away {
+    opacity: 0;
+    visibility: hidden;
   }
 
   .studio {
@@ -651,6 +815,10 @@
     fill: var(--body);
     transition: fill 0.3s ease;
   }
+  /* Sedang merekam walau poni menyingkir. */
+  .recording .body-path {
+    fill: var(--red);
+  }
   .rim {
     fill: none;
     stroke-width: 1.4;
@@ -674,6 +842,10 @@
   }
   .notch.ready {
     opacity: 1;
+  }
+  .notch.moving,
+  .notch.moving :global(*) {
+    cursor: grabbing;
   }
 
   .ambient {
@@ -777,6 +949,13 @@
     width: 380px;
     height: 64px;
   }
+  .layer.popup-layer {
+    width: 420px;
+  }
+  .layer.osd-layer {
+    width: 300px;
+    height: 44px;
+  }
 
   /* Panel terbuka: kepala, isi, lalu titik halaman muncul berurutan. */
   .layer.full {
@@ -837,5 +1016,10 @@
 
   .inline-toast {
     margin: 8px 14px 0;
+  }
+  .inline-toast.card {
+    border-radius: 14px;
+    background: var(--fill-3);
+    border: 0.5px solid var(--hair);
   }
 </style>

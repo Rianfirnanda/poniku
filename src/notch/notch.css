@@ -30,6 +30,7 @@ body.notch-body {
   /* Warna tinta dasar (RGB) untuk teks dan garis tipis; berubah di mode terang. */
   --ink: 255 255 255;
   --body: #000;
+  --slider: #fff;
 }
 
 .notch-root[data-theme="black"] {
@@ -62,6 +63,7 @@ body.notch-body {
   --surface-edge: rgba(0, 0, 0, 0.08);
   --field: rgba(0, 0, 0, 0.05);
   --body: #f4f4f7;
+  --slider: var(--accent);
 }
 
 .notch-root.reduce-motion * {

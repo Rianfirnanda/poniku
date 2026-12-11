@@ -9,12 +9,32 @@
   import Coffee from "@lucide/svelte/icons/coffee";
   import Copy from "@lucide/svelte/icons/copy";
   import Info from "@lucide/svelte/icons/info";
+  import Download from "@lucide/svelte/icons/download";
+  import CalendarClock from "@lucide/svelte/icons/calendar-clock";
+  import BatteryLow from "@lucide/svelte/icons/battery-low";
+  import PlugZap from "@lucide/svelte/icons/plug-zap";
+  import Eye from "@lucide/svelte/icons/eye";
   import X from "@lucide/svelte/icons/x";
   import type { ToastData } from "./state.svelte";
 
   let { t, compact = false, ondismiss }: { t: ToastData; compact?: boolean; ondismiss?: () => void } = $props();
 
-  const icons = { check: Check, bell: Bell, timer: Timer, alert: CircleAlert, scan: ScanText, moon: MoonStar, coffee: Coffee, copy: Copy, info: Info };
+  const icons = {
+    check: Check,
+    bell: Bell,
+    timer: Timer,
+    alert: CircleAlert,
+    scan: ScanText,
+    moon: MoonStar,
+    coffee: Coffee,
+    copy: Copy,
+    info: Info,
+    download: Download,
+    calendar: CalendarClock,
+    battery: BatteryLow,
+    plug: PlugZap,
+    eye: Eye,
+  };
   const Icon = $derived(icons[t.icon] ?? Info);
 </script>
 

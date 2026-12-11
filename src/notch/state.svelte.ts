@@ -9,6 +9,8 @@ import { chime } from "../lib/sound";
 
 export type Panel =
   | "music"
+  | "control"
+  | "record"
   | "widgets"
   | "today"
   | "timer"
@@ -43,7 +45,27 @@ export interface MediaInfo {
   canSeek: boolean;
 }
 
-export type ToastIcon = "check" | "bell" | "timer" | "alert" | "scan" | "moon" | "coffee" | "copy" | "info";
+export type ToastIcon =
+  | "check"
+  | "bell"
+  | "timer"
+  | "alert"
+  | "scan"
+  | "moon"
+  | "coffee"
+  | "copy"
+  | "info"
+  | "download"
+  | "calendar"
+  | "battery"
+  | "plug"
+  | "eye";
+
+export interface PopupAction {
+  label: string;
+  run: () => void;
+  primary?: boolean;
+}
 
 export interface ToastData {
   id: number;
@@ -51,6 +73,16 @@ export interface ToastData {
   title: string;
   body?: string;
   tone?: "accent" | "green" | "orange" | "red";
+  /** Popup besar: nama pengirim, ikon aplikasi, dan tombol aksi. */
+  app?: string;
+  image?: string;
+  actions?: PopupAction[];
+}
+
+export interface Osd {
+  kind: "volume" | "brightness" | "mic";
+  value: number;
+  muted: boolean;
 }
 
 export interface Todo {
@@ -79,6 +111,13 @@ class Store {
   keyboard = $state(false);
   busy = $state(0);
   toast = $state<ToastData | null>(null);
+  /** Indikator volume, kecerahan, atau mikrofon. */
+  osd = $state<Osd | null>(null);
+  micMuted = $state(false);
+  /** Sedang menyeret penggeser: poni jangan menutup. */
+  sliding = $state(false);
+  /** Ada jendela (misalnya tab browser) tepat di bawah poni. */
+  covered = $state(false);
   /** Intip lagu singkat saat lagu berganti. */
   peek = $state<{ key: string; title: string; artist: string; app: string } | null>(null);
   now = $state(Date.now());
@@ -160,11 +199,51 @@ export function react(kind: ReactKind, ms = 1600) {
   reactTimer = setTimeout(() => (store.react = null), ms);
 }
 
-export function showToast(t: Omit<ToastData, "id">, ms = 4200) {
+/** Popup besar (punya aksi atau pengirim). Selagi tampil, kabar lain menunggu giliran. */
+export const isPopup = (t: ToastData | null) => !!t && !!(t.app || t.actions?.length);
+let waiting: { toast: ToastData; ms: number }[] = [];
+let toastLeft = 0;
+let toastStarted = 0;
+
+function present(toast: ToastData, ms: number) {
   clearTimeout(toastTimer);
-  react(t.tone === "red" || t.tone === "orange" ? "surprised" : "happy");
-  store.toast = { ...t, id: ++toastSeq };
-  toastTimer = setTimeout(() => (store.toast = null), ms);
+  react(toast.tone === "red" || toast.tone === "orange" ? "surprised" : "happy");
+  store.toast = toast;
+  toastLeft = ms;
+  toastStarted = Date.now();
+  toastTimer = setTimeout(dismissToast, ms);
+}
+
+export function showToast(t: Omit<ToastData, "id">, ms = 4200) {
+  const toast = { ...t, id: ++toastSeq };
+  if (isPopup(store.toast)) {
+    // Umpan balik singkat dilewati; popup lain dan pengingat antre.
+    if (isPopup(toast) || ms >= 3000) waiting = [...waiting, { toast, ms }].slice(-5);
+    return;
+  }
+  present(toast, ms);
+}
+
+/** Tahan popup selama kursor ada di atasnya. */
+export function holdToast(hold: boolean) {
+  if (!store.toast) return;
+  clearTimeout(toastTimer);
+  if (hold) {
+    toastLeft = Math.max(1500, toastLeft - (Date.now() - toastStarted));
+  } else {
+    toastStarted = Date.now();
+    toastTimer = setTimeout(dismissToast, toastLeft);
+  }
+}
+
+let osdTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function showOsd(o: Osd) {
+  // Saat poni terbuka, nilainya sudah terlihat di Panel Kontrol.
+  if (!store.settings.osd || store.open) return;
+  clearTimeout(osdTimer);
+  store.osd = o;
+  osdTimer = setTimeout(() => (store.osd = null), 1600);
 }
 
 let peekTimer: ReturnType<typeof setTimeout> | undefined;
@@ -180,6 +259,8 @@ export function showPeek(m: MediaInfo, ms = 3600) {
 export function dismissToast() {
   clearTimeout(toastTimer);
   store.toast = null;
+  const next = waiting.shift();
+  if (next) setTimeout(() => (store.toast ? waiting.unshift(next) : present(next.toast, next.ms)), 260);
 }
 
 /* ---------- Data tersimpan ---------- */
@@ -369,6 +450,30 @@ export function retryLyrics() {
   if (store.media?.present) loadLyricsFor(store.media);
 }
 
+/* ---------- Baterai ---------- */
+
+type BatteryState = { percent: number | null; charging: boolean };
+
+function onBattery(prev: BatteryState, now: BatteryState) {
+  if (now.percent === null || prev.percent === null) return;
+  const alerts = store.settings.batteryAlerts;
+  if (!prev.charging && now.charging) {
+    // Senang saat charger dicolok.
+    react("happy", 2200);
+    if (alerts) showToast({ icon: "plug", title: tr("Charger tersambung"), body: tr("Baterai {n}%", { n: now.percent }), tone: "green" }, 2600);
+    return;
+  }
+  if (now.charging) return;
+  for (const limit of [10, LOW_BATTERY]) {
+    if (prev.percent > limit && now.percent <= limit) {
+      react("surprised", 2000);
+      if (alerts)
+        showToast({ icon: "battery", title: tr("Baterai tinggal {n}%", { n: now.percent }), body: tr("Sambungkan charger."), tone: limit === 10 ? "red" : "orange" }, 6000);
+      return;
+    }
+  }
+}
+
 /* ---------- Inisialisasi ---------- */
 
 export async function initStore() {
@@ -409,14 +514,20 @@ export async function initStore() {
       .then((b) => {
         const prev = store.battery;
         store.battery = b;
-        // Senang saat charger dicolok, kaget saat baterai baru saja turun di bawah batas.
-        if (prev && !prev.charging && b.charging) react("happy", 2200);
-        else if (prev && !b.charging && b.percent !== null && prev.percent !== null && prev.percent > LOW_BATTERY && b.percent <= LOW_BATTERY)
-          react("surprised", 2000);
+        if (prev) onBattery(prev, b);
       })
       .catch(() => {});
   readBattery();
-  setInterval(readBattery, 30_000);
+  setInterval(readBattery, 5_000);
+
+  await listen<Osd>("osd", (e) => {
+    if (e.payload.kind === "mic") store.micMuted = e.payload.muted;
+    showOsd(e.payload);
+  });
+  await listen<boolean>("mic-muted", (e) => (store.micMuted = e.payload));
+  invoke<{ mic: { muted: boolean } | null }>("controls_state")
+    .then((c) => (store.micMuted = !!c?.mic?.muted))
+    .catch(() => {});
 
   const snap = await invoke<{ info: MediaInfo; thumb: { key: string; src: string } | null }>("media_state").catch(() => null);
   if (snap) {
