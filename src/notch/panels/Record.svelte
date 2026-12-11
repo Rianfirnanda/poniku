@@ -12,6 +12,12 @@
   import Copy from "@lucide/svelte/icons/copy";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import FileText from "@lucide/svelte/icons/file-text";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
+  import ListPlus from "@lucide/svelte/icons/list-plus";
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import X from "@lucide/svelte/icons/x";
+  import { summary, openSummary, closeSummary, addTasks } from "../summary.svelte";
+  import { toText } from "../../lib/summary";
   import { hotkeyLabel, invoke, openSettings } from "../../lib/api";
   import { saveSettings, type Settings } from "../../lib/settings";
   import { mmss } from "../../lib/format";
@@ -25,6 +31,7 @@
     seconds: number;
     modified: number;
     hasText: boolean;
+    hasSummary: boolean;
   }
 
   const sources = [
@@ -131,7 +138,43 @@
     </div>
   {/if}
 
-  {#if (rec.active && rec.withText) || (!rec.active && rec.lines.length)}
+  {#if !rec.active && (summary.busy || summary.data || summary.error)}
+    <div class="summary" in:fly={{ y: 6, duration: 220 }}>
+      <div class="head">
+        <span class="label"><Sparkles size={12} strokeWidth={2.4} />{tr("Rangkuman")}</span>
+        {#if !summary.busy}
+          <button class="icon-btn" title={tr("Tutup")} aria-label={tr("Tutup")} onclick={closeSummary}><X size={13} strokeWidth={2.2} /></button>
+        {/if}
+      </div>
+      {#if summary.busy}
+        <p class="wait"><LoaderCircle size={13} class="spin" />{tr("AI sedang merangkum...")}</p>
+      {:else if summary.error}
+        <p class="wait">{summary.error}</p>
+      {:else if summary.data}
+        <div class="body scroll">
+          <ul>
+            {#each summary.data.points as p, i (i)}<li>{p}</li>{/each}
+          </ul>
+          {#if summary.data.tasks.length}
+            <div class="sub">{tr("Tugas")}</div>
+            <ul class="tasks">
+              {#each summary.data.tasks as t, i (i)}<li>{t}</li>{/each}
+            </ul>
+          {/if}
+        </div>
+        <div class="actions">
+          <button class="btn" onclick={() => copyWithToast(toText(summary.data!, store.settings.language === "en"))}><Copy size={12} strokeWidth={2.2} /> {tr("Salin")}</button>
+          {#if summary.data.tasks.length}
+            <button class="btn primary" disabled={summary.added} onclick={addTasks}>
+              <ListPlus size={13} strokeWidth={2.2} /> {summary.added ? tr("Sudah ditambahkan") : tr("Tambah ke tugas")}
+            </button>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  {/if}
+
+  {#if (rec.active && rec.withText) || (!rec.active && rec.lines.length && !summary.data && !summary.busy)}
     <div class="result">
       {#if !rec.active}
         <div class="head">
@@ -168,6 +211,9 @@
               {#if f.hasText}<span class="tag"><FileText size={11} strokeWidth={2.2} />{tr("teks")}</span>{/if}
             </button>
             {#if f.hasText}
+              <button class="icon-btn" title={f.hasSummary ? tr("Lihat rangkuman") : tr("Rangkum")} aria-label={f.hasSummary ? tr("Lihat rangkuman") : tr("Rangkum")} onclick={() => openSummary(f.path, f.hasSummary)}>
+                <Sparkles size={13} strokeWidth={2.1} />
+              </button>
               <button class="icon-btn" title={tr("Salin teks")} aria-label={tr("Salin teks")} onclick={() => copyFile(f.path)}><Copy size={13} strokeWidth={2.1} /></button>
             {/if}
             <button class="icon-btn" title={tr("Tampilkan di folder")} aria-label={tr("Tampilkan di folder")} onclick={() => invoke("reveal_path", { path: f.path }).catch(() => rec.saved++)}>
@@ -398,6 +444,61 @@
   .problem span {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  .summary {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px 10px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    border: 0.5px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .summary .label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .summary .head .icon-btn {
+    width: 22px;
+    height: 22px;
+  }
+  .summary .body {
+    max-height: 132px;
+    padding: 0 4px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    user-select: text;
+  }
+  .summary ul {
+    list-style: disc;
+    padding-left: 16px;
+  }
+  .summary li {
+    display: list-item;
+    padding: 0;
+  }
+  .summary li:hover {
+    background: none;
+  }
+  .summary .sub {
+    margin: 6px 0 2px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .wait {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 2px 4px;
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
   }
   .result {
     display: flex;

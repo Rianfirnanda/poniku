@@ -15,6 +15,8 @@
   import FileArchive from "@lucide/svelte/icons/file-archive";
   import FileCode from "@lucide/svelte/icons/file-code";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import Smartphone from "@lucide/svelte/icons/smartphone";
+  import ShareQr from "./ShareQr.svelte";
   import { hotkeyLabel, invoke, openSettings } from "../../lib/api";
   import { fileExt, fileName } from "../../lib/format";
   import { store, saveShelf, showToast } from "../state.svelte";
@@ -23,6 +25,8 @@
   type Tab = "clip" | "shelf" | "ocr";
   let tab = $state<Tab>("clip");
   let ocrKeys = $state("");
+  /** File yang sedang ditawarkan ke HP lewat kode QR. */
+  let sharing = $state<string[] | null>(null);
 
   onMount(() => {
     hotkeyLabel("ocr").then((k) => (ocrKeys = k));
@@ -139,6 +143,8 @@
         {/each}
       </ul>
     {/if}
+  {:else if tab === "shelf" && sharing}
+    {#key sharing}<ShareQr paths={sharing} onclose={() => (sharing = null)} />{/key}
   {:else if tab === "shelf"}
     <div class="drop" class:active={store.dragging}>
       <Inbox size={18} strokeWidth={2} />
@@ -153,7 +159,12 @@
     {#if store.shelf.length}
       <div class="list-head">
         <span class="label">{store.shelf.length} {tr("file")}</span>
-        <button class="link small" onclick={clearShelf}>{tr("Kosongkan")}</button>
+        <span class="head-actions">
+          {#if store.shelf.length > 1}
+            <button class="link small" onclick={() => (sharing = store.shelf.map((f) => f.path))}>{tr("Kirim semua ke HP")}</button>
+          {/if}
+          <button class="link small" onclick={clearShelf}>{tr("Kosongkan")}</button>
+        </span>
       </div>
       <ul class="files scroll">
         {#each store.shelf as f (f.path)}
@@ -163,6 +174,7 @@
               <span class="ficon"><Icon size={16} strokeWidth={1.9} /></span>
               <span class="fname">{fileName(f.path)}</span>
             </button>
+            <button class="icon-btn phone" title={tr("Kirim ke HP")} aria-label={tr("Kirim ke HP")} onclick={() => (sharing = [f.path])}><Smartphone size={13} strokeWidth={2.1} /></button>
             <button class="icon-btn" title={tr("Tampilkan di folder")} onclick={() => reveal(f.path)}><FolderOpen size={13} strokeWidth={2.1} /></button>
             <button class="icon-btn" title={tr("Hapus dari Shelf")} onclick={() => removeItem(f.path)}><X size={13} strokeWidth={2.2} /></button>
           </li>
@@ -179,7 +191,10 @@
       {#if store.ocrBusy}
         <button class="btn" onclick={cancelOcr}><LoaderCircle size={12} class="spin" /> {tr("Batal")}</button>
       {:else}
-        <button class="btn primary" onclick={startOcr}>{tr("Pilih area")}</button>
+        <div class="obtns">
+          <button class="btn primary" onclick={() => startOcr()}>{tr("Salin")}</button>
+          <button class="btn" onclick={() => startOcr("translate")}>{tr("Terjemahkan")}</button>
+        </div>
       {/if}
     </div>
     {#if store.ocrText}
@@ -261,8 +276,13 @@
     height: 26px;
     opacity: 0;
   }
-  li:hover .icon-btn {
+  li:hover .icon-btn,
+  li .icon-btn.phone {
     opacity: 1;
+  }
+  .head-actions {
+    display: flex;
+    gap: 12px;
   }
   .clip,
   .file {
@@ -357,6 +377,13 @@
   .osub {
     font-size: 12px;
     color: var(--text-2);
+  }
+  .obtns {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
   }
   .ocr-result {
     display: flex;

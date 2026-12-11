@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tr } from "../../lib/i18n.svelte";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { fade, fly } from "svelte/transition";
   import Square from "@lucide/svelte/icons/square";
   import Sparkles from "@lucide/svelte/icons/sparkles";
@@ -12,14 +12,18 @@
   import ArrowRightLeft from "@lucide/svelte/icons/arrow-right-left";
   import ClipboardList from "@lucide/svelte/icons/clipboard-list";
   import X from "@lucide/svelte/icons/x";
+  import Bell from "@lucide/svelte/icons/bell";
+  import ScanText from "@lucide/svelte/icons/scan-text";
+  import { asksReminder, parseReminder } from "../../lib/remind";
+  import { whenLabel } from "../../lib/format";
   import { hotkeyLabel, invoke, openSettings, openUrl } from "../../lib/api";
   import { evaluate, formatNumber, looksLikeMath, parseCurrency } from "../../lib/calc";
   import { convert, formatMoney } from "../../lib/currency";
   import { ask, translate, cancelCli, AiError, PROVIDER_LABEL, type Turn } from "../../lib/gemini";
   import { renderMarkdown } from "../../lib/markdown";
   import { LANGUAGES, saveSettings } from "../../lib/settings";
-  import { store, react } from "../state.svelte";
-  import { copyWithToast } from "../actions";
+  import { store, react, addTodo, showToast } from "../state.svelte";
+  import { copyWithToast, startOcr } from "../actions";
   import { askState } from "./askState.svelte";
 
   let input: HTMLTextAreaElement | undefined = $state();
@@ -70,8 +74,20 @@
     }, 250);
   });
 
+  // "ingatkan jam 3 kirim laporan" dipasang langsung, tanpa bertanya ke AI.
+  const reminder = $derived(askState.mode === "ask" && asksReminder(q) ? parseReminder(q) : null);
+
+  function setReminder() {
+    const todo = addTodo(q);
+    if (!todo?.at) return;
+    askState.text = "";
+    showToast({ icon: "bell", title: tr("Pengingat dipasang"), body: `${whenLabel(todo.at)} · ${todo.text}`, tone: "green" }, 2600);
+  }
+
   const quick = $derived(
-    currencyQuery
+    reminder
+      ? { kind: "remind" as const, label: tr("Diingatkan {when}", { when: whenLabel(reminder.at) }), value: reminder.text || tr("Pengingat"), error: undefined }
+      : currencyQuery
       ? { kind: "money" as const, label: tr("{a} ke {b}", { a: formatMoney(currencyQuery.amount, currencyQuery.from), b: currencyQuery.to }), value: money?.value ?? "", error: money?.error }
       : mathResult !== null
         ? { kind: "math" as const, label: tr("Hasil hitung"), value: formatNumber(mathResult), error: undefined }
@@ -90,6 +106,7 @@
 
   async function submit() {
     if (askState.busy) return;
+    if (quick?.kind === "remind") return setReminder();
     if (quick?.value) {
       copyWithToast(quick.value.replace(/^=\s*/, ""), tr("Hasil disalin"));
       return;
@@ -125,6 +142,12 @@
       await scrollEnd();
     }
   }
+
+  $effect(() => {
+    if (!askState.autoTranslate || askState.busy) return;
+    askState.autoTranslate = false;
+    untrack(submit);
+  });
 
   async function doTranslate() {
     askState.busy = true;
@@ -227,6 +250,7 @@
       <select class="lang" title={tr("Terjemahkan ke")} value={store.settings.translateTarget} onchange={(e) => setTarget(e.currentTarget.value)}>
         {#each LANGUAGES as l (l.code)}<option value={l.code}>{tr(l.label)}</option>{/each}
       </select>
+      <button class="rbtn" title={tr("Terjemahkan teks di layar")} onclick={() => startOcr("translate")}><ScanText size={15} strokeWidth={2} /></button>
       <button class="rbtn" title={tr("Tempel dari clipboard")} onclick={paste}><ClipboardList size={15} strokeWidth={2} /></button>
     {:else if askKeys && !q}
       <span class="hint">{askKeys.replace("Spasi", tr("Spasi"))}</span>
@@ -254,7 +278,7 @@
     {#if quick}
       <div class="quick" in:fade={{ duration: 150 }}>
         <span class="qicon">
-          {#if quick.kind === "money"}<ArrowRightLeft size={14} strokeWidth={2.2} />{:else}<Calculator size={14} strokeWidth={2.2} />{/if}
+          {#if quick.kind === "remind"}<Bell size={14} strokeWidth={2.2} />{:else if quick.kind === "money"}<ArrowRightLeft size={14} strokeWidth={2.2} />{:else}<Calculator size={14} strokeWidth={2.2} />{/if}
         </span>
         <div class="qtext">
           <div class="qlabel">{quick.label}</div>
@@ -266,7 +290,9 @@
             <div class="qvalue loading">{tr("Mengambil kurs...")}</div>
           {/if}
         </div>
-        {#if quick.value}
+        {#if quick.kind === "remind"}
+          <button class="pill primary" onclick={setReminder}>{tr("Pasang pengingat")}</button>
+        {:else if quick.value}
           <button class="pill" onclick={() => copyWithToast(quick!.value, tr("Hasil disalin"))}><Copy size={12} strokeWidth={2.2} /> {tr("Salin")}</button>
         {/if}
       </div>

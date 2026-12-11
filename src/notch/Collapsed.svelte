@@ -6,6 +6,8 @@
   import Eyes from "./Eyes.svelte";
   import MusicIcon from "@lucide/svelte/icons/music";
   import MicOff from "@lucide/svelte/icons/mic-off";
+  import WifiOff from "@lucide/svelte/icons/wifi-off";
+  import { net } from "./net.svelte";
   import { rec } from "./recording.svelte";
   import { store } from "./state.svelte";
   import { activeLine } from "../lib/lyrics";
@@ -42,7 +44,7 @@
 
   $effect(() => {
     const counting = rec.active || pomoOn || timerOn;
-    const extra = store.micMuted ? 20 : 0;
+    const extra = (store.micMuted ? 20 : 0) + (net.offline ? 20 : 0);
     const side = 24 + (counting ? 66 : 24) + extra;
     width = line
       ? Math.min(540, Math.max(250, side * 2 + Math.min(textW, 380) + 24))
@@ -84,6 +86,11 @@
     {#if store.micMuted}
       <span class="micoff" title={tr("Mikrofon dimatikan")} in:scale={{ start: 0.4, duration: 300, easing: backOut }}>
         <MicOff size={13} strokeWidth={2.5} />
+      </span>
+    {/if}
+    {#if net.offline}
+      <span class="micoff" title={tr("Internet terputus")} in:scale={{ start: 0.4, duration: 300, easing: backOut }}>
+        <WifiOff size={13} strokeWidth={2.5} />
       </span>
     {/if}
     {#if rec.active}

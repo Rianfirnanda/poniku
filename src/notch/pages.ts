@@ -13,6 +13,7 @@ import Wrench from "@lucide/svelte/icons/wrench";
 import Sparkles from "@lucide/svelte/icons/sparkles";
 import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
 import Mic from "@lucide/svelte/icons/mic";
+import Zap from "@lucide/svelte/icons/zap";
 import type { Panel } from "./state.svelte";
 
 export interface PageDef {
@@ -29,6 +30,7 @@ export interface PageDef {
 export const PAGES: PageDef[] = [
   { id: "music", title: "", w: 400, hue: "var(--art-1)", icon: Music },
   { id: "control", title: "Kontrol", w: 480, hue: "#64a8ff", icon: SlidersVertical },
+  { id: "launch", title: "Tombol cepat", w: 440, hue: "#ff7ac6", icon: Zap },
   { id: "widgets", title: "Widget", w: 430, hue: "#3d8bff", icon: LayoutGrid },
   { id: "today", title: "Hari ini", w: 560, hue: "#ff9f0a", icon: ListChecks },
   { id: "timer", title: "Timer", w: 470, hue: "#ff5e57", icon: Timer },

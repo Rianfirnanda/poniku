@@ -11,6 +11,8 @@
   import Power from "@lucide/svelte/icons/power";
   import { invoke } from "../../lib/api";
   import { store } from "../state.svelte";
+  import { net, NET_HISTORY } from "../net.svelte";
+  import { SLOW_MS } from "../../lib/netlogic";
 
   interface Stats {
     cpu: number;
@@ -147,6 +149,24 @@
       </svg>
     </div>
   {/if}
+
+  {#if net.known}
+    <div class="ping" class:off={net.offline}>
+      <span class="dot"></span>
+      <b>{net.offline ? tr("Internet terputus") : tr("Internet tersambung")}</b>
+      {#if net.ms !== null && !net.offline}<span class="ms tnum">{net.ms} ms</span>{/if}
+      <span class="ticks" aria-hidden="true">
+        {#each { length: NET_HISTORY } as _, i (i)}
+          {@const v = net.history[i - (NET_HISTORY - net.history.length)]}
+          <i
+            class:bad={v === null}
+            class:slow={typeof v === "number" && v > SLOW_MS}
+            style:height="{v === undefined ? 2 : v === null ? 14 : Math.max(3, Math.min(14, (v / SLOW_MS) * 14))}px"
+          ></i>
+        {/each}
+      </span>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -221,6 +241,50 @@
     text-align: center;
     font-size: 12px;
     color: rgb(var(--ink) / 0.45);
+  }
+  .ping {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 11px;
+    background: rgb(var(--ink) / 0.05);
+    font-size: 12px;
+  }
+  .ping b {
+    font-weight: 650;
+    color: rgb(var(--ink));
+  }
+  .ping .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+  }
+  .ping.off .dot {
+    background: var(--red);
+  }
+  .ms {
+    color: rgb(var(--ink) / 0.5);
+  }
+  .ticks {
+    margin-left: auto;
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 14px;
+  }
+  .ticks i {
+    width: 3px;
+    border-radius: 1.5px;
+    background: color-mix(in srgb, var(--green) 75%, transparent);
+  }
+  .ticks i.slow {
+    background: var(--orange);
+  }
+  .ticks i.bad {
+    background: var(--red);
   }
   .net {
     position: relative;

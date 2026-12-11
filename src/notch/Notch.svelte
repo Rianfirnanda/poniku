@@ -8,8 +8,10 @@
   import { invoke, listen } from "../lib/api";
   import { ACCENTS, saveSettings, type Settings } from "../lib/settings";
   import { fileName } from "../lib/format";
-  import { store, initStore, showToast, saveShelf, dismissToast, holdToast, isPopup, showPeek, react, timerToggle, timerReset, type PopupAction } from "./state.svelte";
+  import { store, initStore, showToast, saveShelf, saveShortcuts, dismissToast, holdToast, isPopup, showPeek, react, timerToggle, timerReset, type PopupAction } from "./state.svelte";
   import { initAlerts } from "./alerts";
+  import { initUpdates } from "./updates";
+  import { initNet, netReset } from "./net.svelte";
   import { rec, initRecording, toggleRecording } from "./recording.svelte";
   import { checkPrayerReminder } from "./prayerState.svelte";
   import { askState } from "./panels/askState.svelte";
@@ -36,6 +38,8 @@
   import Mirror from "./panels/Mirror.svelte";
   import Control from "./panels/Control.svelte";
   import Record from "./panels/Record.svelte";
+  import Launch from "./panels/Launch.svelte";
+  import { pathName, withShortcuts } from "../lib/shortcuts";
   import { auditLayout } from "./audit";
   import Mascot from "./mascots/Mascot.svelte";
 
@@ -277,6 +281,12 @@
   $effect(() => {
     const enabled = store.settings.downloadAlerts;
     if (ready) invoke("set_download_alerts", { enabled }).catch(() => {});
+  });
+  $effect(() => {
+    const enabled = store.settings.netAlerts;
+    if (!ready) return;
+    invoke("set_net_watch", { enabled }).catch(() => {});
+    if (!enabled) untrack(netReset);
   });
 
   async function recordHotkey() {
@@ -576,6 +586,8 @@
             window.dispatchEvent(new CustomEvent("cilukba:focus-ask"));
           } else if (e.payload === "ocr") {
             startOcr();
+          } else if (e.payload === "translate") {
+            startOcr("translate");
           } else if (e.payload === "record") {
             recordHotkey();
           }
@@ -592,10 +604,18 @@
           const p = ev.payload;
           // Seretan dari Shelf sendiri yang melintasi poni diabaikan.
           if (store.draggingOut) return;
+          // Di halaman Tombol cepat file menjadi tombol; selain itu masuk Shelf.
+          const toButtons = store.open && store.panel === "launch";
           if (p.type === "enter") {
             store.dragging = true;
-            store.panel = "tools";
-            window.dispatchEvent(new CustomEvent("cilukba:tools-tab", { detail: "shelf" }));
+            if (!toButtons) {
+              store.panel = "tools";
+              window.dispatchEvent(new CustomEvent("cilukba:tools-tab", { detail: "shelf" }));
+            }
+          } else if (p.type === "drop" && toButtons) {
+            store.dragging = false;
+            store.shortcuts = withShortcuts(store.shortcuts, (p.paths ?? []).map((target) => ({ name: pathName(target), target })));
+            saveShortcuts();
           } else if (p.type === "drop") {
             store.dragging = false;
             const fresh = (p.paths ?? []).filter((x) => !store.shelf.some((s) => s.path === x));
@@ -619,7 +639,8 @@
       );
       const reminder = setInterval(checkPrayerReminder, 15_000);
       offs.push(() => clearInterval(reminder));
-      offs.push(await initAlerts(), await initRecording());
+      offs.push(await initAlerts(), await initRecording(), await initNet());
+      if (!demo) offs.push(initUpdates());
       await document.fonts.ready;
       ready = true;
       await tick();
@@ -756,6 +777,8 @@
                 <Control />
               {:else if store.panel === "record"}
                 <Record />
+              {:else if store.panel === "launch"}
+                <Launch />
               {:else}
                 <Tools />
               {/if}

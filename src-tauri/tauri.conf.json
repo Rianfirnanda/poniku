@@ -1,13 +1,20 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Cilukba",
-  "version": "1.6.2",
+  "version": "1.7.0",
   "identifier": "com.poniku.app",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEUzODdCMTg0RkIwRTdEMEQKUldRTmZRNzdoTEdINDFDZEJlcTJTSHhPVys1cldZT3U0amNMb0FSQytrRERRUDUrUnpRMm1JVXgK",
+      "endpoints": ["https://github.com/Rianfirnanda/cilukba/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
   },
   "app": {
     "withGlobalTauri": false,

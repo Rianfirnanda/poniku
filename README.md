@@ -60,8 +60,8 @@ Buka halaman [Releases](https://github.com/Rianfirnanda/cilukba/releases/latest)
 
 | Berkas | Untuk |
 | --- | --- |
-| `Cilukba_1.6.2_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
-| `Cilukba_1.6.2_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
+| `Cilukba_1.7.0_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
+| `Cilukba_1.7.0_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
 
 **Sudah memakai Poniku?** Cukup jalankan pemasang Cilukba. Poniku lama dicopot otomatis, sedangkan pengaturan dan data Anda tetap ada.
 
@@ -79,9 +79,19 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 
 ![Panel Kontrol](docs/kontrol.png)
 
-**Perekam dan teks langsung.** Rekam mikrofon, suara laptop (untuk rapat daring atau video), atau keduanya sekaligus. Ucapan langsung menjadi teks memakai kunci Gemini Anda. Rekaman disimpan di folder Musik\Cilukba beserta teksnya, dan tetap berjalan walaupun poni ditutup.
+**Perekam dan teks langsung.** Rekam mikrofon, suara laptop (untuk rapat daring atau video), atau keduanya sekaligus. Ucapan langsung menjadi teks memakai kunci Gemini Anda. Rekaman disimpan di folder Musik\Cilukba beserta teksnya, dan tetap berjalan walaupun poni ditutup. Setelah rapat selesai direkam, AI membuat rangkuman dan daftar tugas yang bisa langsung dimasukkan ke Hari ini.
 
 ![Perekam](docs/rekam.png)
+
+**Perbarui otomatis.** Begitu ada versi baru, Cilukba mengunduh dan memasangnya sendiri saat poni sedang tidak dipakai, lalu muncul lagi dalam beberapa detik. Tidak perlu persetujuan atau klik apa pun, dan pengaturan serta data tetap ada. Versi portable hanya memberi tahu.
+
+**Tombol cepat.** Buka aplikasi, folder, berkas, dan situs favorit langsung dari poni. Cari nama aplikasinya, ketik alamat situs, atau seret berkas ke halaman itu.
+
+**Pengingat.** Ketik `jam 3 kirim laporan`, `10 menit lagi angkat jemuran`, atau `besok jam 8 rapat` di daftar tugas, atau `ingatkan ...` di kolom Tanya. Poni muncul tepat waktu, dengan tombol tunda.
+
+**Kirim ke HP.** Tekan ikon HP di Shelf, pindai kode QR dengan kamera HP, dan berkasnya terunduh. Cukup satu Wi-Fi, tanpa aplikasi tambahan dan tanpa lewat internet.
+
+**Pantau internet.** Poni memberi tahu saat internet putus, tersambung lagi, atau sedang lambat.
 
 **Musik dan lirik.** Membaca lagu dari Spotify, YouTube di browser, Media Player, dan pemutar lain yang terhubung ke kontrol media Windows. Ada sampul album, tombol putar/jeda/lewati, penggeser posisi lagu dengan sisa waktu, serta lirik yang berjalan di samping pemutar. Warna sampul memancar lembut dari dasar poni.
 
@@ -125,6 +135,7 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 - Riwayat clipboard: 25 teks terakhir, hanya disimpan di memori. Isi dari pengelola kata sandi dilewati.
 - Shelf: seret berkas ke poni untuk disimpan sementara, lalu seret keluar ke folder, chat, atau email. Klik untuk membukanya.
 - Teks dari layar (OCR): pilih area di layar, teksnya langsung tersalin. Dibaca oleh Windows, tanpa internet.
+- Terjemahkan layar: pilih tulisan asing di layar, terjemahannya langsung muncul (memakai AI yang Anda pilih).
 
 **Lainnya.** Mode terang dan gelap, bahasa Indonesia atau Inggris, enam pilihan huruf, lima bentuk mata, tiga tema (macOS, Hitam, dan Warna sampul yang mengikuti warna album), delapan warna aksen, enam tema tokoh (atau poni polos), halaman yang bisa disembunyikan, posisi yang bisa digeser, sembunyi otomatis saat menghalangi atau saat aplikasi layar penuh, ikon di system tray, dan berjalan otomatis saat Windows menyala.
 
@@ -136,6 +147,7 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 | --- | --- |
 | `Ctrl + Alt + Spasi` | Buka Tanya AI dari mana saja |
 | `Ctrl + Alt + O` | Salin teks dari layar |
+| `Ctrl + Alt + T` | Terjemahkan teks di layar |
 | `Ctrl + Alt + M` | Bisukan atau aktifkan mikrofon |
 | `Ctrl + Alt + R` | Mulai atau berhenti merekam |
 | `Esc` | Tutup poni |
@@ -179,6 +191,10 @@ Cilukba tidak memakai akun, tidak mengirim data pemakaian, dan tidak memasang pe
 | [Google Gemini](https://ai.google.dev) | Tanya AI dan terjemahan, dengan kunci Anda. Bila teks langsung di Perekam aktif, potongan suaranya juga dikirim ke sini |
 | Claude Code atau Codex | Tanya AI dan terjemahan, lewat akun yang masuk di program itu (bila dipilih) |
 | Alamat iCal Anda | Kalender |
+| GitHub | Memeriksa dan mengunduh versi baru. Hanya pembaruan bertanda tangan resmi Cilukba yang dipasang |
+| 1.1.1.1 (Cloudflare) dan 8.8.8.8 (Google) | Pantau internet: hanya mengetuk untuk melihat tersambung atau tidak, tanpa mengirim data. Bisa dimatikan di Pengaturan > Notifikasi |
+
+Kirim ke HP tidak lewat internet: laptop melayani berkas itu sendiri di jaringan Wi-Fi Anda, hanya kepada yang punya kode QR-nya, dan berhenti saat kartunya ditutup atau setelah 10 menit.
 
 Notifikasi Windows hanya dibaca untuk ditampilkan di poni; tidak disimpan dan tidak dikirim ke mana pun. Gambar dari Cermin tidak pernah dikirim ke mana pun. Kamera hanya menyala selama halaman Cermin terbuka, dan foto hanya tersimpan bila Anda menekan tombol foto.
 
@@ -192,6 +208,7 @@ npm run tauri dev      # mode pengembangan
 npm run tauri build    # membuat installer di src-tauri/target/release/bundle/nsis
 npm test               # uji logika (waktu sholat, kalkulator, lirik, dll.)
 npm run check          # pemeriksaan tipe
+node scripts/rilis.mjs # membuat berkas rilis bertanda tangan (butuh kunci pembaruan)
 ```
 
 Dibuat dengan [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev), dan Rust. Ikon dari [Lucide](https://lucide.dev), huruf [Inter](https://rsms.me/inter/), [Nunito](https://fonts.google.com/specimen/Nunito), dan [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk).

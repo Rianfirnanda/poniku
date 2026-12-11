@@ -10,8 +10,10 @@
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Droplet from "@lucide/svelte/icons/droplet";
   import ListChecks from "@lucide/svelte/icons/list-checks";
-  import { mmss, todayKey } from "../../lib/format";
-  import { store, saveTodos, addWater, pomoToggle, pomoReset } from "../state.svelte";
+  import Bell from "@lucide/svelte/icons/bell";
+  import { mmss, todayKey, whenLabel } from "../../lib/format";
+  import { parseReminder } from "../../lib/remind";
+  import { store, saveTodos, addTodo, addWater, pomoToggle, pomoReset } from "../state.svelte";
 
   let draft = $state("");
 
@@ -19,12 +21,10 @@
   const doneCount = $derived(store.todos.length - left);
   const sorted = $derived([...store.todos].sort((a, b) => Number(a.done) - Number(b.done)));
 
+  // Selagi mengetik, tunjukkan kapan pengingatnya akan berbunyi.
+  const upcoming = $derived(parseReminder(draft));
   function add() {
-    const text = draft.trim();
-    if (!text) return;
-    store.todos = [{ id: crypto.randomUUID(), text, done: false, day: todayKey() }, ...store.todos];
-    draft = "";
-    saveTodos();
+    if (addTodo(draft)) draft = "";
   }
   function toggle(id: string) {
     store.todos = store.todos.map((t) => (t.id === id ? { ...t, done: !t.done, day: todayKey() } : t));
@@ -65,8 +65,13 @@
       }}
     >
       <Plus size={15} strokeWidth={2.2} />
-      <input bind:value={draft} placeholder={tr("Tambah tugas, lalu Enter")} maxlength="200" />
+      <input bind:value={draft} placeholder={tr("Tugas, atau: jam 3 kirim laporan")} maxlength="200" />
     </form>
+    {#if upcoming}
+      <div class="preview" in:fade={{ duration: 150 }}>
+        <Bell size={11} strokeWidth={2.4} />{tr("Diingatkan {when}", { when: whenLabel(upcoming.at) })}
+      </div>
+    {/if}
 
     {#if store.todos.length === 0}
       <div class="empty" in:fade={{ duration: 200 }}>
@@ -81,6 +86,9 @@
             {#if t.done}<Check size={11} strokeWidth={3} />{/if}
           </button>
           <span class="text" title={t.text}>{t.text}</span>
+          {#if t.at && !t.done}
+            <span class="when tnum" class:late={t.rang}><Bell size={10} strokeWidth={2.6} />{whenLabel(t.at, new Date(store.now))}</span>
+          {/if}
           <button class="del icon-btn" title={tr("Hapus")} onclick={() => remove(t.id)}><X size={13} strokeWidth={2.2} /></button>
         </li>
       {/each}
@@ -202,6 +210,32 @@
   }
   .add input::placeholder {
     color: var(--text-3);
+  }
+  .preview {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px 0;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--orange);
+  }
+  .when {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 8px;
+    font-size: 10.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--orange);
+    background: color-mix(in srgb, var(--orange) 15%, transparent);
+  }
+  .when.late {
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 15%, transparent);
   }
   .empty {
     flex: 1;

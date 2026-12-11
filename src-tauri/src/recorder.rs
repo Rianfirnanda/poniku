@@ -64,6 +64,7 @@ pub struct RecFile {
     seconds: f64,
     modified: u64,
     has_text: bool,
+    has_summary: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -412,6 +413,8 @@ fn text_worker(app: AppHandle, key: String, language: String, wav: PathBuf, rx: 
             }
             let _ = app.emit_to("main", "rec-busy", false);
         }
+        // Semua kalimat sudah ditulis: teksnya siap dirangkum.
+        let _ = app.emit_to("main", "rec-text-done", path);
     });
 }
 
@@ -644,6 +647,7 @@ pub fn rec_list(app: AppHandle) -> Vec<RecFile> {
                 seconds: m.len().saturating_sub(44) as f64 / f64::from(RATE * 2),
                 modified,
                 has_text: path.with_extension("txt").exists(),
+                has_summary: summary_path(&path).exists(),
                 path: path.to_string_lossy().into_owned(),
             })
         })
@@ -653,15 +657,39 @@ pub fn rec_list(app: AppHandle) -> Vec<RecFile> {
     list
 }
 
-/// Teks hasil rekaman. Hanya berkas di dalam folder rekaman yang boleh dibaca.
-#[tauri::command]
-pub fn rec_text(app: AppHandle, path: String) -> Result<String, String> {
-    let dir = folder(&app)?;
+/// Hanya berkas rekaman di dalam folder rekaman yang boleh dibaca atau ditemani berkas lain.
+fn recording(app: &AppHandle, path: String) -> Result<PathBuf, String> {
+    let dir = folder(app)?;
     let wav = PathBuf::from(path);
     if wav.parent() != Some(dir.as_path()) || !wav.extension().is_some_and(|x| x.eq_ignore_ascii_case("wav")) {
         return Err("NOT_FOUND".into());
     }
+    Ok(wav)
+}
+
+/// "Rekaman ... .wav" dirangkum ke "Rekaman ... - rangkuman.txt".
+fn summary_path(wav: &Path) -> PathBuf {
+    let stem = wav.file_stem().unwrap_or_default().to_string_lossy();
+    wav.with_file_name(format!("{stem} - rangkuman.txt"))
+}
+
+/// Teks hasil rekaman.
+#[tauri::command]
+pub fn rec_text(app: AppHandle, path: String) -> Result<String, String> {
+    let wav = recording(&app, path)?;
     std::fs::read_to_string(wav.with_extension("txt")).map_err(|_| "NOT_FOUND".into())
+}
+
+#[tauri::command]
+pub fn rec_summary(app: AppHandle, path: String) -> Result<String, String> {
+    let wav = recording(&app, path)?;
+    std::fs::read_to_string(summary_path(&wav)).map_err(|_| "NOT_FOUND".into())
+}
+
+#[tauri::command]
+pub fn rec_save_summary(app: AppHandle, path: String, text: String) -> Result<(), String> {
+    let wav = recording(&app, path)?;
+    std::fs::write(summary_path(&wav), text).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

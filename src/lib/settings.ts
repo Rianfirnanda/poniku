@@ -99,6 +99,10 @@ export interface Settings {
   notchPos: number;
   /** Poni menyingkir: saat ada jendela di bawahnya, selalu, atau tidak pernah. */
   autoHide: "covered" | "always" | "off";
+  /** Beri kabar saat internet putus atau lambat. */
+  netAlerts: boolean;
+  /** Rangkum rekaman begitu selesai. */
+  recSummary: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -144,6 +148,8 @@ export const DEFAULT_SETTINGS: Settings = {
   recLanguage: "id",
   notchPos: 0.5,
   autoHide: "covered",
+  netAlerts: true,
+  recSummary: true,
 };
 
 export const ACCENTS: Record<Accent, { label: string; color: string }> = {
@@ -217,7 +223,7 @@ export function normalize(raw: unknown): Settings {
   if (!MASCOTS.some((m) => m.id === s.mascot)) s.mascot = "eyes";
   if (!Array.isArray(s.hiddenPages)) s.hiddenPages = [];
   s.hiddenPages = s.hiddenPages.filter((p) => typeof p === "string" && p !== "music");
-  for (const k of ["winNotifications", "hideNotificationText", "osd", "downloadAlerts", "meetingReminder", "batteryAlerts", "recTranscribe"] as const) {
+  for (const k of ["winNotifications", "hideNotificationText", "osd", "downloadAlerts", "meetingReminder", "batteryAlerts", "recTranscribe", "netAlerts", "recSummary"] as const) {
     if (typeof s[k] !== "boolean") s[k] = DEFAULT_SETTINGS[k];
   }
   if (![0, 20, 30, 45, 60].includes(s.eyeRestMin)) s.eyeRestMin = 0;

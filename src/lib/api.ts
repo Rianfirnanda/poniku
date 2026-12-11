@@ -24,7 +24,7 @@ export const openUrl = (url: string) => invoke<void>("open_url", { url });
 export const openSettings = (section?: string) => invoke<void>("open_settings", { section });
 
 export interface HotkeyInfo {
-  action: "ask" | "ocr" | "mic" | "record";
+  action: "ask" | "ocr" | "translate" | "mic" | "record";
   keys: string;
   ok: boolean;
 }

@@ -33,6 +33,7 @@
     type Theme,
   } from "../lib/settings";
   import { METHODS } from "../lib/prayer";
+  import { RELEASES, type UpdateInfo } from "../lib/release";
   import { searchPlaces } from "../lib/geocode";
   import { loadIcs, parseIcs } from "../lib/calendar";
   import { testKey, testCli, toError, resetModel } from "../lib/gemini";
@@ -160,6 +161,46 @@
     };
   });
 
+  /* ---------- Pembaruan ---------- */
+  type UpdateState = "idle" | "checking" | "latest" | "found" | "installing" | "error";
+  let update = $state<{ state: UpdateState; info: UpdateInfo | null; percent: number }>({ state: "idle", info: null, percent: 0 });
+  async function checkUpdate() {
+    update = { state: "checking", info: null, percent: 0 };
+    try {
+      const info = await invoke<UpdateInfo | null>("update_check");
+      update = { state: info ? "found" : "latest", info, percent: 0 };
+    } catch {
+      update = { state: "error", info: null, percent: 0 };
+    }
+  }
+  async function installUpdate() {
+    update = { ...update, state: "installing", percent: 0 };
+    const off = await listen<number>("update-progress", (e) => (update.percent = e.payload));
+    try {
+      await invoke("update_install");
+    } catch {
+      update = { state: "error", info: null, percent: 0 };
+    } finally {
+      off();
+    }
+  }
+  const updateText = $derived.by(() => {
+    switch (update.state) {
+      case "checking":
+        return tr("Memeriksa...");
+      case "latest":
+        return tr("Sudah versi terbaru.");
+      case "found":
+        return tr("Cilukba {v} sudah ada", { v: update.info?.version ?? "" });
+      case "installing":
+        return tr("Mengunduh {n}%", { n: update.percent });
+      case "error":
+        return tr("Tidak bisa memeriksa. Cek koneksi internet.");
+      default:
+        return tr("Versi {v}. Pembaruan dipasang otomatis.", { v: version });
+    }
+  });
+
   /* ---------- Umum ---------- */
   function setAutostart(v: boolean) {
     invoke("set_autostart", { on: v }).catch(() => (autostart = !v));
@@ -203,6 +244,7 @@
   const HOTKEY_LABELS: Record<HotkeyInfo["action"], string> = {
     ask: "Buka Tanya AI",
     ocr: "Salin teks dari layar",
+    translate: "Terjemahkan teks di layar",
     mic: "Bisukan mikrofon",
     record: "Mulai atau berhenti merekam",
   };
@@ -853,6 +895,9 @@
               <Row label={tr("Pengingat rapat")} sub={tr("5 menit sebelum acara di kalender, dengan tombol gabung.")}>
                 <Toggle label={tr("Pengingat rapat")} bind:checked={s.meetingReminder} onchange={save} />
               </Row>
+              <Row label={tr("Pantau internet")} sub={tr("Diberi tahu saat internet putus, tersambung lagi, atau lambat.")}>
+                <Toggle label={tr("Pantau internet")} bind:checked={s.netAlerts} onchange={save} />
+              </Row>
               <Row label={tr("Peringatan baterai")} sub={tr("Saat charger dipasang dan saat baterai hampir habis.")}>
                 <Toggle label={tr("Peringatan baterai")} bind:checked={s.batteryAlerts} onchange={save} />
               </Row>
@@ -902,6 +947,9 @@
                   {/each}
                 </div>
               </Row>
+              <Row label={tr("Rangkum otomatis")} sub={tr("Setelah merekam, AI membuat ringkasan dan daftar tugas. Memakai AI yang dipilih di Tanya AI.")}>
+                <Toggle label={tr("Rangkum otomatis")} bind:checked={s.recSummary} onchange={save} />
+              </Row>
               <Row label={tr("Folder rekaman")} sub={tr("Folder Cilukba di dalam Musik.")}>
                 <button class="btn" onclick={() => invoke("rec_folder").catch(() => {})}>{tr("Buka folder")}</button>
               </Row>
@@ -937,10 +985,18 @@
               <p>{tr("Poni kecil yang hidup di bagian atas layar Windows. Semua data Anda disimpan di laptop ini, tanpa akun dan tanpa pelacakan.")}</p>
               <div class="arow">
                 <button class="btn" onclick={() => openUrl("https://github.com/Rianfirnanda/cilukba")}>{tr("Halaman GitHub")} <ExternalLink size={12} /></button>
-                <button class="btn" onclick={() => openUrl("https://github.com/Rianfirnanda/cilukba/releases/latest")}
-                  >{tr("Cek versi terbaru")} <ExternalLink size={12} /></button
-                >
               </div>
+            </div>
+            <div class="group">
+              <Row label={tr("Pembaruan")} sub={updateText}>
+                {#if update.state === "found" && update.info?.installable}
+                  <button class="btn primary" onclick={installUpdate}>{tr("Pasang")}</button>
+                {:else if update.state === "found"}
+                  <button class="btn primary" onclick={() => openUrl(RELEASES)}>{tr("Unduh")}</button>
+                {:else}
+                  <button class="btn" disabled={update.state === "checking" || update.state === "installing"} onclick={checkUpdate}>{tr("Periksa")}</button>
+                {/if}
+              </Row>
             </div>
             <div class="group">
               <Row label={tr("Lirik")} sub="LRCLIB" />

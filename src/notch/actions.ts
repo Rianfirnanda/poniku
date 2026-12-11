@@ -1,8 +1,11 @@
+import { tick } from "svelte";
 import { tr } from "../lib/i18n.svelte";
 import { invoke } from "../lib/api";
 import { store, showToast } from "./state.svelte";
+import { askState } from "./panels/askState.svelte";
 
-export async function startOcr() {
+/** Pilih area layar, lalu salin teksnya atau langsung terjemahkan. */
+export async function startOcr(then: "copy" | "translate" = "copy") {
   if (store.ocrBusy) return;
   store.ocrBusy = true;
   store.pinned = false;
@@ -11,6 +14,7 @@ export async function startOcr() {
   try {
     const text = await invoke<string>("ocr_capture");
     store.ocrText = text;
+    if (then === "translate") return await showTranslation(text);
     const preview = text.replace(/\s+/g, " ").slice(0, 70);
     showToast({ icon: "scan", title: tr("Teks tersalin"), body: preview, tone: "green" }, 3600);
   } catch (e) {
@@ -21,6 +25,20 @@ export async function startOcr() {
   } finally {
     store.ocrBusy = false;
   }
+}
+
+async function showTranslation(text: string) {
+  askState.mode = "translate";
+  askState.text = text;
+  askState.result = null;
+  askState.error = null;
+  askState.autoTranslate = true;
+  store.panel = "ask";
+  store.open = true;
+  store.keyboard = true;
+  await invoke("focus_notch").catch(() => {});
+  await tick();
+  window.dispatchEvent(new CustomEvent("cilukba:focus-ask"));
 }
 
 export function cancelOcr() {

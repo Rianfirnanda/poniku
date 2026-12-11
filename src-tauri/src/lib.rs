@@ -8,16 +8,20 @@ mod downloads;
 mod dragout;
 mod dropin;
 mod hover;
+mod launcher;
 mod media;
 mod net;
+mod netwatch;
 mod notifications;
 mod ocr;
 mod osd;
 mod recorder;
 mod secret;
+mod share;
 mod storage;
 mod sysinfo;
 mod transcribe;
+mod update;
 mod win;
 
 use std::sync::atomic::Ordering;
@@ -41,7 +45,12 @@ const ASK_KEYS: [(Modifiers, Code, &str); 3] = [
 const OCR_KEYS: [(Modifiers, Code, &str); 3] = [
     (CTRL_ALT, Code::KeyO, "Ctrl + Alt + O"),
     (CTRL_SHIFT, Code::KeyO, "Ctrl + Shift + O"),
+    (CTRL_ALT, Code::KeyP, "Ctrl + Alt + P"),
+];
+const TRANSLATE_KEYS: [(Modifiers, Code, &str); 3] = [
     (CTRL_ALT, Code::KeyT, "Ctrl + Alt + T"),
+    (CTRL_ALT, Code::KeyY, "Ctrl + Alt + Y"),
+    (CTRL_ALT, Code::KeyL, "Ctrl + Alt + L"),
 ];
 
 const MIC_KEYS: [(Modifiers, Code, &str); 3] = [
@@ -57,6 +66,7 @@ const REC_KEYS: [(Modifiers, Code, &str); 3] = [
 
 static ASK_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static OCR_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static TRANSLATE_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static MIC_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static REC_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
@@ -308,6 +318,7 @@ fn register_hotkeys(app: &AppHandle) {
     for (action, list, slot) in [
         ("ask", &ASK_KEYS, &ASK_ID),
         ("ocr", &OCR_KEYS, &OCR_ID),
+        ("translate", &TRANSLATE_KEYS, &TRANSLATE_ID),
         ("mic", &MIC_KEYS, &MIC_ID),
         ("record", &REC_KEYS, &REC_ID),
     ] {
@@ -369,6 +380,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             open_settings_window(app, None);
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
@@ -381,6 +393,8 @@ pub fn run() {
                         let _ = app.emit_to("main", "hotkey", "ask");
                     } else if id == OCR_ID.load(Ordering::SeqCst) {
                         let _ = app.emit_to("main", "hotkey", "ocr");
+                    } else if id == TRANSLATE_ID.load(Ordering::SeqCst) {
+                        let _ = app.emit_to("main", "hotkey", "translate");
                     } else if id == MIC_ID.load(Ordering::SeqCst) {
                         // Indikator di poni muncul sendiri lewat pemantau mikrofon.
                         std::thread::spawn(|| {
@@ -474,7 +488,17 @@ pub fn run() {
             recorder::rec_status,
             recorder::rec_list,
             recorder::rec_text,
+            recorder::rec_summary,
+            recorder::rec_save_summary,
             recorder::rec_folder,
+            update::update_check,
+            update::update_install,
+            netwatch::set_net_watch,
+            launcher::list_apps,
+            launcher::shortcut_icon,
+            launcher::launch_shortcut,
+            share::share_start,
+            share::share_stop,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -492,6 +516,7 @@ pub fn run() {
                 .store(flag("clipboardHistory", true), Ordering::SeqCst);
             notifications::ENABLED.store(flag("winNotifications", true), Ordering::SeqCst);
             downloads::ENABLED.store(flag("downloadAlerts", true), Ordering::SeqCst);
+            netwatch::ENABLED.store(flag("netAlerts", true), Ordering::SeqCst);
             if let Some(pos) = settings.as_ref().and_then(|s| s.get("notchPos")).and_then(|v| v.as_f64()) {
                 app.state::<hover::HoverState>().set_pos(pos);
             }
@@ -526,6 +551,7 @@ pub fn run() {
             osd::start(handle.clone());
             notifications::start(handle.clone());
             downloads::start(handle.clone());
+            netwatch::start(handle.clone());
             clip::start(handle);
             Ok(())
         })

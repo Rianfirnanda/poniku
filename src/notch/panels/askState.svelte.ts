@@ -8,6 +8,8 @@ class AskState {
   busy = $state(false);
   error = $state<AiError | null>(null);
   result = $state<Translation | null>(null);
+  /** Teks baru diambil dari layar: langsung terjemahkan. */
+  autoTranslate = $state(false);
 }
 
 export const askState = new AskState();

@@ -14,6 +14,8 @@
   import BatteryLow from "@lucide/svelte/icons/battery-low";
   import PlugZap from "@lucide/svelte/icons/plug-zap";
   import Eye from "@lucide/svelte/icons/eye";
+  import Wifi from "@lucide/svelte/icons/wifi";
+  import WifiOff from "@lucide/svelte/icons/wifi-off";
   import X from "@lucide/svelte/icons/x";
   import type { ToastData } from "./state.svelte";
 
@@ -34,6 +36,8 @@
     battery: BatteryLow,
     plug: PlugZap,
     eye: Eye,
+    wifi: Wifi,
+    wifioff: WifiOff,
   };
   const Icon = $derived(icons[t.icon] ?? Info);
 </script>

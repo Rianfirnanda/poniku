@@ -60,8 +60,13 @@ fn shell_icon(app_id: &str) -> Option<String> {
     if !valid_app_id(app_id) {
         return None;
     }
+    item_icon(&format!("shell:AppsFolder\\{app_id}"))
+}
+
+/// Ikon apa pun yang dikenal Windows (aplikasi, file, folder) sebagai gambar PNG.
+pub(crate) fn item_icon(parsing_name: &str) -> Option<String> {
     unsafe {
-        let name = HSTRING::from(format!("shell:AppsFolder\\{app_id}"));
+        let name = HSTRING::from(parsing_name);
         let item: IShellItemImageFactory = SHCreateItemFromParsingName(&name, None).ok()?;
         let bitmap = item.GetImage(SIZE { cx: 48, cy: 48 }, SIIGBF_ICONONLY).ok()?;
         let image = pixels(bitmap);
@@ -247,7 +252,7 @@ pub fn open_app(app_id: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-fn valid_app_id(id: &str) -> bool {
+pub(crate) fn valid_app_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 300
         && !id.contains("..")

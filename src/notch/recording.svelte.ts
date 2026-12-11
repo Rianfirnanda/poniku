@@ -3,6 +3,7 @@ import { tr } from "../lib/i18n.svelte";
 import { invoke, listen } from "../lib/api";
 import { mmss } from "../lib/format";
 import { react, showToast, store } from "./state.svelte";
+import { closeSummary, summarizeWhenDone } from "./summary.svelte";
 
 interface RecInfo {
   path: string;
@@ -68,6 +69,7 @@ export async function startRecording() {
     rec.withText = info.transcribe;
     rec.noKey = info.noKey;
     rec.lines = [];
+    closeSummary();
     rec.writing = false;
     rec.paused = false;
     rec.seconds = 0;
@@ -122,6 +124,7 @@ export async function initRecording() {
       rec.problem = "";
     }),
     await listen<boolean>("rec-busy", (e) => (rec.writing = e.payload)),
+    await listen<string>("rec-text-done", (e) => void summarizeWhenDone(e.payload)),
     await listen<string>("rec-error", (e) => (rec.problem = recError(e.payload))),
     await listen<string>("rec-failed", async (e) => {
       const message = recError(e.payload);

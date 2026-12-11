@@ -4,12 +4,15 @@ import { invoke, listen, loadJson, saveJson } from "../lib/api";
 import { DEFAULT_SETTINGS, MASCOTS, normalize, saveSettings, type Settings } from "../lib/settings";
 import { cleanTrack, findLyrics, type Lyrics } from "../lib/lyrics";
 import { extractPalette } from "../lib/color";
-import { todayKey } from "../lib/format";
+import { todayKey, whenLabel } from "../lib/format";
+import { parseReminder } from "../lib/remind";
+import type { Shortcut } from "../lib/shortcuts";
 import { chime } from "../lib/sound";
 
 export type Panel =
   | "music"
   | "control"
+  | "launch"
   | "record"
   | "widgets"
   | "today"
@@ -59,7 +62,9 @@ export type ToastIcon =
   | "calendar"
   | "battery"
   | "plug"
-  | "eye";
+  | "eye"
+  | "wifi"
+  | "wifioff";
 
 export interface PopupAction {
   label: string;
@@ -90,6 +95,10 @@ export interface Todo {
   text: string;
   done: boolean;
   day: string;
+  /** Waktu pengingat, bila tugas ini punya. */
+  at?: number;
+  /** Pengingatnya sudah berbunyi. */
+  rang?: boolean;
 }
 
 export interface ShelfItem {
@@ -134,6 +143,7 @@ class Store {
   todos = $state<Todo[]>([]);
   water = $state<{ day: string; count: number }>({ day: todayKey(), count: 0 });
   shelf = $state<ShelfItem[]>([]);
+  shortcuts = $state<Shortcut[]>([]);
   clips = $state<string[]>([]);
   ocrText = $state("");
   ocrBusy = $state(false);
@@ -280,6 +290,9 @@ export function saveWater() {
 export function saveShelf() {
   persist("shelf", store.shelf);
 }
+export function saveShortcuts() {
+  persist("shortcuts", store.shortcuts);
+}
 let notesTimer: ReturnType<typeof setTimeout> | undefined;
 export function saveNotes() {
   clearTimeout(notesTimer);
@@ -291,6 +304,47 @@ export function addWater(delta: number) {
   if (store.water.day !== day) store.water = { day, count: 0 };
   store.water.count = Math.max(0, Math.min(30, store.water.count + delta));
   saveWater();
+}
+
+/* ---------- Tugas dan pengingat ---------- */
+
+const SNOOZE_MS = 10 * 60_000;
+
+/** Tambah tugas. Bila kalimatnya menyebut waktu, tugas itu sekaligus jadi pengingat. */
+export function addTodo(input: string): Todo | null {
+  const raw = input.trim();
+  if (!raw) return null;
+  const r = parseReminder(raw);
+  const todo: Todo = { id: crypto.randomUUID(), text: r ? r.text || tr("Pengingat") : raw, done: false, day: todayKey(), ...(r ? { at: r.at } : {}) };
+  store.todos = [todo, ...store.todos];
+  saveTodos();
+  return todo;
+}
+
+function updateTodo(id: string, patch: Partial<Todo>) {
+  store.todos = store.todos.map((t) => (t.id === id ? { ...t, ...patch } : t));
+  saveTodos();
+}
+
+function reminderTick() {
+  const now = Date.now();
+  const due = store.todos.find((t) => t.at && !t.rang && !t.done && t.at <= now);
+  if (!due) return;
+  updateTodo(due.id, { rang: true });
+  if (store.settings.chime) chime("done");
+  showToast(
+    {
+      icon: "bell",
+      app: tr("Pengingat"),
+      title: due.text,
+      body: whenLabel(due.at!),
+      actions: [
+        { label: tr("Selesai"), primary: true, run: () => updateTodo(due.id, { done: true, day: todayKey() }) },
+        { label: tr("Tunda 10 menit"), run: () => updateTodo(due.id, { at: Date.now() + SNOOZE_MS, rang: false }) },
+      ],
+    },
+    60_000,
+  );
 }
 
 /* ---------- Pomodoro ---------- */
@@ -492,6 +546,8 @@ export async function initStore() {
   if (water && water.day === todayKey()) store.water = water;
   const notes = await loadJson<Note[]>("notes");
   if (Array.isArray(notes)) store.notes = notes.filter((n) => n && typeof n.text === "string");
+  const shortcuts = await loadJson<Shortcut[]>("shortcuts");
+  if (Array.isArray(shortcuts)) store.shortcuts = shortcuts.filter((s) => s && typeof s.target === "string");
   const shelf = await loadJson<ShelfItem[]>("shelf");
   if (Array.isArray(shelf)) {
     const exists = await invoke<boolean[]>("path_exists", { paths: shelf.map((s) => s.path) }).catch(() => shelf.map(() => true));
@@ -542,5 +598,6 @@ export async function initStore() {
     store.now = Date.now();
     pomoTick();
     timerTick();
+    reminderTick();
   }, 250);
 }
