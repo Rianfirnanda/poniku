@@ -6,6 +6,7 @@ mod clip;
 mod controls;
 mod downloads;
 mod dragout;
+mod dropin;
 mod hover;
 mod media;
 mod net;

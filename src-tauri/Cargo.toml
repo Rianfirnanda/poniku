@@ -1,6 +1,6 @@
 [package]
 name = "cilukba"
-version = "1.6.1"
+version = "1.6.2"
 description = "Poni kecil yang hidup di bagian atas layar Windows"
 authors = ["Rianfirnanda"]
 license = "MIT"
@@ -64,7 +64,9 @@ windows = { version = "0.61", features = [
   "Win32_System_Variant",
   "Win32_UI_Shell",
   "Win32_System_Ole",
+  "Win32_System_SystemServices",
 ] }
+windows-core = "0.61"
 
 [profile.release]
 codegen-units = 1

@@ -5,7 +5,6 @@
   import { fly } from "svelte/transition";
   import { quintOut } from "svelte/easing";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { getCurrentWebview } from "@tauri-apps/api/webview";
   import { invoke, listen } from "../lib/api";
   import { ACCENTS, saveSettings, type Settings } from "../lib/settings";
   import { fileName } from "../lib/format";
@@ -589,7 +588,7 @@
         }),
       );
       offs.push(
-        await getCurrentWebview().onDragDropEvent((ev) => {
+        await listen<{ type: "enter" | "leave" | "drop"; paths?: string[] }>("file-drag", (ev) => {
           const p = ev.payload;
           // Seretan dari Shelf sendiri yang melintasi poni diabaikan.
           if (store.draggingOut) return;
@@ -599,7 +598,7 @@
             window.dispatchEvent(new CustomEvent("cilukba:tools-tab", { detail: "shelf" }));
           } else if (p.type === "drop") {
             store.dragging = false;
-            const fresh = p.paths.filter((x) => !store.shelf.some((s) => s.path === x));
+            const fresh = (p.paths ?? []).filter((x) => !store.shelf.some((s) => s.path === x));
             if (fresh.length) {
               store.shelf = [...fresh.map((path) => ({ path, added: Date.now() })), ...store.shelf].slice(0, 40);
               saveShelf();

@@ -8,7 +8,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use windows::Win32::Foundation::HWND;
 
-use crate::win;
+use crate::{dropin, win};
 
 /// Ukuran jendela transparen poni (satuan logis).
 pub const WIN_W: f64 = 760.0;
@@ -207,6 +207,11 @@ fn run(app: AppHandle) {
             }
         };
         let st = app.state::<HoverState>();
+        // Tampilan membuat jendela anaknya belakangan, jadi penerima file dipasang berkala.
+        if tick % 40 == 5 {
+            let (a, raw) = (app.clone(), h.0 as isize);
+            let _ = app.run_on_main_thread(move || dropin::attach(&a, win::hwnd(raw)));
+        }
 
         let dragging = st.dragging.load(Ordering::SeqCst);
         if tick % 40 == 1 && !dragging {

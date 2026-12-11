@@ -522,7 +522,7 @@ dependencies = [
 
 [[package]]
 name = "cilukba"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "arboard",
  "base64 0.22.1",
@@ -536,6 +536,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "urlencoding",
  "windows 0.61.3",
+ "windows-core 0.61.2",
 ]
 
 [[package]]

@@ -10,7 +10,7 @@ use windows::Win32::UI::Shell::{BHID_DataObject, IShellItem, SHCreateItemFromPar
 use crate::win;
 
 /// Isi seretan, sama seperti saat file diseret dari File Explorer.
-fn data_object(path: &Path) -> windows::core::Result<IDataObject> {
+pub(crate) fn data_object(path: &Path) -> windows::core::Result<IDataObject> {
     unsafe {
         let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(path.as_os_str()), None)?;
         item.BindToHandler(None, &BHID_DataObject)
