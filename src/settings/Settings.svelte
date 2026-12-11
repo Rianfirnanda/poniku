@@ -778,7 +778,7 @@
                 </Row>
               {/each}
               <Row label={tr("Tutup poni")}><span class="keys"><kbd>Esc</kbd></span></Row>
-              <Row label={tr("Pindah halaman di poni")}><span class="keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd></span></Row>
+              <Row label={tr("Pindah halaman di poni")} sub={tr("Bisa juga geser dua jari di touchpad.")}><span class="keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd></span></Row>
             </div>
           {:else}
             <h1>{tr("Tentang")}</h1>

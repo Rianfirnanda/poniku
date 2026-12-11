@@ -500,6 +500,7 @@ export const EN: Record<string, string> = {
   "Cek versi terbaru": "Check for updates",
   "Halaman GitHub": "GitHub page",
   "Dibuat oleh": "Made by",
+  "Bisa juga geser dua jari di touchpad.": "You can also swipe with two fingers on the touchpad.",
   "Cuaca": "Weather",
   "Kurs mata uang": "Exchange rates",
   "Lirik": "Lyrics",

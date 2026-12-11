@@ -4,7 +4,7 @@
 
 <h1 align="center">Cilukba</h1>
 
-Cilukba! Poni hitam kecil di bagian atas layar Windows yang bersembunyi lalu muncul saat Anda menyentuhnya. (Dulu bernama Poniku.) Saat diam, poni menampilkan jam, lagu yang sedang diputar, baris lirik, atau hitung mundur Pomodoro. Arahkan kursor ke poni, poni akan melebar dengan animasi pegas: jam dan baterai di atas, halaman di tengah, dan titik halaman di bawah. Geser roda mouse, tekan panah kiri dan kanan, atau klik panah kecil di samping titik halaman untuk berpindah halaman. Setiap halaman punya warna khasnya sendiri.
+Cilukba! Poni hitam kecil di bagian atas layar Windows yang bersembunyi lalu muncul saat Anda menyentuhnya. (Dulu bernama Poniku.) Saat diam, poni menampilkan jam, lagu yang sedang diputar, baris lirik, atau hitung mundur Pomodoro. Arahkan kursor ke poni, poni akan melebar dengan animasi pegas: jam dan baterai di atas, halaman di tengah, dan titik halaman di bawah. Geser dua jari di touchpad, putar roda mouse, tekan panah kiri dan kanan, atau klik tombol panah di bagian bawah untuk berpindah halaman. Setiap halaman punya warna khasnya sendiri.
 
 ### Tema poni
 
@@ -58,8 +58,8 @@ Buka halaman [Releases](https://github.com/Rianfirnanda/cilukba/releases/latest)
 
 | Berkas | Untuk |
 | --- | --- |
-| `Cilukba_1.5.1_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
-| `Cilukba_1.5.1_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
+| `Cilukba_1.5.2_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
+| `Cilukba_1.5.2_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
 
 **Sudah memakai Poniku?** Cukup jalankan pemasang Cilukba. Poniku lama dicopot otomatis, sedangkan pengaturan dan data Anda tetap ada.
 

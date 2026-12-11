@@ -246,18 +246,45 @@
     }
   }
 
-  // Roda mouse di atas poni berpindah halaman, kecuali di dalam daftar yang bisa digulir.
-  let wheelLock = 0;
+  // Geser dua jari di touchpad (atau putar roda mouse) di atas poni untuk pindah halaman.
+  // Satu geseran = satu halaman, sepanjang apa pun sisa luncurannya.
+  const SWIPE = 40;
+  let swipeSum = 0;
+  let swipeDone = 0; // arah yang sudah dipindah pada geseran ini
+  let lastWheel = 0;
+
+  /** Apakah di bawah kursor ada daftar yang bisa digulir ke arah itu. */
+  function scrollsInside(target: EventTarget | null, sideways: boolean) {
+    for (let el = target instanceof Element ? target : null; el && !el.classList.contains("notch"); el = el.parentElement) {
+      if (sideways) {
+        if (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+      } else if (el.matches(".scroll, .lines, textarea") && el.scrollHeight > el.clientHeight + 2) return true;
+    }
+    return false;
+  }
+
   function onWheel(e: WheelEvent) {
-    if (!store.open || askMode) return;
-    const el = e.target instanceof Element ? e.target.closest(".scroll, .lines, textarea") : null;
-    if (el && el.scrollHeight > el.clientHeight + 2) return;
-    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    if (Math.abs(delta) < 8) return;
-    const now = performance.now();
-    if (now < wheelLock) return;
-    wheelLock = now + 380;
-    go(delta > 0 ? 1 : -1);
+    if (!store.open || askMode || e.ctrlKey) return;
+    const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    if (scrollsInside(e.target, sideways)) return;
+    // deltaMode 1 berarti hitungan baris (sebagian mouse), jadikan piksel.
+    const delta = (sideways ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 40 : 1);
+    if (!delta) return;
+    // Jeda sebentar berarti geseran baru. Dipakai waktu kejadian, bukan pewaktu,
+    // supaya animasi yang berat tidak memecah satu geseran jadi dua.
+    if (e.timeStamp - lastWheel > 160) swipeSum = swipeDone = 0;
+    lastWheel = e.timeStamp;
+    const way = delta > 0 ? 1 : -1;
+    if (way === swipeDone) {
+      swipeSum = 0;
+      return;
+    }
+    if (Math.sign(swipeSum) !== way) swipeSum = 0;
+    swipeSum += delta;
+    if (Math.abs(swipeSum) < SWIPE) return;
+    swipeSum = 0;
+    swipeDone = way;
+    go(way);
   }
 
   function onFocusIn(e: FocusEvent) {
@@ -805,7 +832,7 @@
     min-width: 0;
   }
   .dots-wrap {
-    padding: 2px 0 6px;
+    padding: 4px 0 8px;
   }
 
   .inline-toast {
