@@ -44,7 +44,7 @@
     { id: "claude", label: "Claude Code", sub: "Langganan Claude di laptop" },
     { id: "codex", label: "Codex", sub: "Langganan ChatGPT di laptop" },
   ];
-  type CliInfo = { provider: string; path: string | null; version: string | null };
+  type CliInfo = { provider: string; path: string | null; version: string | null; account?: string | null };
   let cliInfo = $state<CliInfo[]>([]);
   let cliChecked = $state(false);
   let cliTest = $state<{ state: "idle" | "testing" | "ok" | "error"; msg: string; auth?: boolean }>({ state: "idle", msg: "" });
@@ -702,6 +702,11 @@
                   <button class="btn" onclick={checkCli}>{tr("Periksa ulang")}</button>
                   <button class="btn" onclick={() => { cliLoginOpened = false; runCliTest(); }} disabled={!info?.path || cliTest.state === "testing"}>{tr("Uji")}</button>
                 </Row>
+                {#if info?.path}
+                  <Row label={tr("Akun")} sub={s.aiProvider === "claude" ? (info.account ? tr(info.account) : tr("Tidak terbaca")) : tr("Akun ChatGPT yang masuk di Codex")}>
+                    <button class="btn" onclick={cliLogin}>{s.aiProvider === "claude" ? tr("Ganti akun") : tr("Masuk ulang")}</button>
+                  </Row>
+                {/if}
                 <Row label={tr("Model")} sub={s.aiProvider === "claude" ? tr("Bawaan mengikuti paket langganan Claude Anda.") : tr("Kosongkan untuk memakai model bawaan akun ChatGPT Anda.")}>
                   {#if s.aiProvider === "claude"}
                     <select class="select" bind:value={s.claudeModel} onchange={save}>
@@ -728,7 +733,7 @@
                 {/if}
                 {#if cliLoginOpened && cliTest.state === "idle"}
                   <Row label={tr("Masuk ulang")} stack>
-                    <div class="status">{tr("Selesaikan masuk di jendela Terminal dan browser yang terbuka, tutup jendelanya, lalu klik Uji.")}</div>
+                    <div class="status">{tr("Selesaikan masuk di jendela Terminal dan browser yang terbuka, tutup jendelanya, lalu klik Periksa ulang dan Uji.")}</div>
                   </Row>
                 {/if}
               </div>

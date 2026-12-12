@@ -26,6 +26,8 @@ pub struct CliInfo {
     provider: String,
     path: Option<String>,
     version: Option<String>,
+    /// Akun yang sedang masuk, misalnya "nama@contoh.com · pro" (hanya Claude Code).
+    account: Option<String>,
 }
 
 fn exe_name(provider: &str) -> Option<&'static str> {
@@ -152,6 +154,26 @@ fn wait(child: &mut Child, limit: Duration) -> Result<(String, String, i32), Str
     Ok((t1.join().unwrap_or_default(), t2.join().unwrap_or_default(), code))
 }
 
+/// Akun Claude Code yang dipakai Cilukba, dari `claude auth status`.
+fn claude_account(path: &Path) -> Option<String> {
+    let mut c = command_for(path);
+    c.args(["auth", "status", "--json"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    let mut child = c.spawn().ok()?;
+    let out = wait(&mut child, Duration::from_secs(15)).ok()?;
+    account_label(&out.0)
+}
+
+fn account_label(json: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(json.trim()).ok()?;
+    if v.get("loggedIn").and_then(|b| b.as_bool()) != Some(true) {
+        return Some("belum masuk".into());
+    }
+    let who = v.get("email").and_then(|e| e.as_str()).unwrap_or("").to_string();
+    let plan = v.get("subscriptionType").and_then(|e| e.as_str()).unwrap_or("").to_string();
+    let label = [who, plan].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
+    (!label.is_empty()).then_some(label)
+}
+
 #[tauri::command]
 pub async fn ai_cli_status() -> Vec<CliInfo> {
     tauri::async_runtime::spawn_blocking(|| {
@@ -160,7 +182,8 @@ pub async fn ai_cli_status() -> Vec<CliInfo> {
             .map(|p| {
                 let path = find(p);
                 let version = path.as_deref().and_then(version);
-                CliInfo { provider: p.to_string(), path: path.map(|x| x.to_string_lossy().to_string()), version }
+                let account = if *p == "claude" { path.as_deref().and_then(claude_account) } else { None };
+                CliInfo { provider: p.to_string(), path: path.map(|x| x.to_string_lossy().to_string()), version, account }
             })
             .collect()
     })
@@ -284,7 +307,8 @@ pub async fn ai_cli_ask(
     }
 }
 
-/// Program terpasang, tapi sesi masuknya habis atau belum pernah masuk.
+/// Program terpasang, tapi akunnya tidak bisa dipakai: sesi habis, belum masuk,
+/// atau langganan akun yang masuk sedang bermasalah (misalnya pembayaran tertunggak).
 fn is_auth_error(text: &str) -> bool {
     let t = text.to_lowercase();
     [
@@ -299,6 +323,9 @@ fn is_auth_error(text: &str) -> bool {
         "invalid api key",
         "token expired",
         "refresh token",
+        "payment is past due",
+        "can't use your claude subscription",
+        "renew at",
     ]
     .iter()
     .any(|k| t.contains(k))
@@ -309,7 +336,7 @@ fn is_auth_error(text: &str) -> bool {
 #[tauri::command]
 pub fn ai_cli_login(provider: String) -> Result<(), String> {
     let path = find(&provider).ok_or_else(|| format!("CLI_MISSING:{provider}"))?;
-    let sub = if provider == "claude" { "auth login" } else { "login" };
+    let sub = if provider == "claude" { "auth login --claudeai" } else { "login" };
     let mut c = Command::new("cmd");
     // cmd /K ""program" auth login": kutip terluar dibuang cmd, kutip di sekitar program tetap.
     c.raw_arg(format!("/D /K \"title Masuk {provider} & \"{}\" {sub}\"", path.display()));
@@ -349,6 +376,15 @@ mod tests {
         assert!(is_auth_error("unexpected status 401 Unauthorized"));
         assert!(!is_auth_error("Batas pemakaian habis, coba lagi nanti"));
         assert!(!is_auth_error("model not found"));
+        assert!(is_auth_error("Claude Code can't use your Claude subscription, usually because a payment is past due"));
+    }
+
+    #[test]
+    fn label_akun() {
+        let j = r#"{"loggedIn":true,"email":"a@b.c","subscriptionType":"pro"}"#;
+        assert_eq!(account_label(j), Some("a@b.c · pro".into()));
+        assert_eq!(account_label(r#"{"loggedIn":false}"#), Some("belum masuk".into()));
+        assert_eq!(account_label("bukan json"), None);
     }
 
     #[test]

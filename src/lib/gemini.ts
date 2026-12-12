@@ -46,7 +46,9 @@ async function cli(s: Settings, system: string, prompt: string): Promise<string>
       throw new AiError("CLI_MISSING", tr("{name} belum terpasang di laptop ini.", { name: PROVIDER_LABEL[provider] }));
     }
     if (msg.startsWith("CLI_AUTH")) {
-      throw new AiError("CLI_AUTH", tr("Sesi masuk {name} di laptop ini sudah habis. Klik Masuk ulang, selesaikan di jendela yang terbuka, lalu coba lagi.", { name: PROVIDER_LABEL[provider] }));
+      const detail = msg.slice("CLI_AUTH:".length).trim();
+      const lead = tr("Akun {name} yang masuk di laptop ini tidak bisa dipakai. Klik Masuk ulang dan masuk dengan akun langganan Anda.", { name: PROVIDER_LABEL[provider] });
+      throw new AiError("CLI_AUTH", detail ? `${lead} (${detail})` : lead);
     }
     if (msg === "TIMEOUT") throw new AiError("TIMEOUT", tr(MESSAGES.TIMEOUT));
     if (msg === "EMPTY") throw new AiError("EMPTY", tr(MESSAGES.EMPTY));
