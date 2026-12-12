@@ -211,6 +211,7 @@ npm run tauri build    # membuat installer di src-tauri/target/release/bundle/ns
 npm test               # uji logika (waktu sholat, kalkulator, lirik, dll.)
 npm run check          # pemeriksaan tipe
 npm run perf           # penjaga performa: poni yang diam tidak boleh meminta bingkai baru
+powershell -File scripts/perf/ukur-siklus.ps1   # beban CPU nyata Cilukba yang sedang berjalan
 node scripts/rilis.mjs # membuat berkas rilis bertanda tangan (butuh kunci pembaruan)
 ```
 
