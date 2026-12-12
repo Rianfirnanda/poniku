@@ -12,6 +12,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
 const TIMEOUT: Duration = Duration::from_secs(240);
 
 #[derive(Default)]
@@ -276,9 +277,50 @@ pub async fn ai_cli_ask(
         Ok(text)
     } else if code == 0 {
         Err("EMPTY".into())
+    } else if is_auth_error(&format!("{out}\n{err}")) {
+        Err(format!("CLI_AUTH:{}", error_text(&out, &err)))
     } else {
         Err(error_text(&out, &err))
     }
+}
+
+/// Program terpasang, tapi sesi masuknya habis atau belum pernah masuk.
+fn is_auth_error(text: &str) -> bool {
+    let t = text.to_lowercase();
+    [
+        "failed to authenticate",
+        "oauth",
+        "not logged in",
+        "/login",
+        "log in again",
+        "please login",
+        "unauthorized",
+        "authentication_error",
+        "invalid api key",
+        "token expired",
+        "refresh token",
+    ]
+    .iter()
+    .any(|k| t.contains(k))
+}
+
+/// Buka jendela Terminal untuk masuk ulang ke Claude Code atau Codex. Login dilakukan oleh
+/// programnya sendiri (biasanya lewat browser); Cilukba tidak pernah melihat kata sandi atau token.
+#[tauri::command]
+pub fn ai_cli_login(provider: String) -> Result<(), String> {
+    let path = find(&provider).ok_or_else(|| format!("CLI_MISSING:{provider}"))?;
+    let sub = if provider == "claude" { "auth login" } else { "login" };
+    let mut c = Command::new("cmd");
+    // cmd /K ""program" auth login": kutip terluar dibuang cmd, kutip di sekitar program tetap.
+    c.raw_arg(format!("/D /K \"title Masuk {provider} & \"{}\" {sub}\"", path.display()));
+    c.creation_flags(CREATE_NEW_CONSOLE);
+    for (k, _) in std::env::vars_os() {
+        let k = k.to_string_lossy().to_string();
+        if k == "CLAUDECODE" || k.starts_with("CLAUDE_CODE_") || k == "CLAUDE_CONFIG_DIR" {
+            c.env_remove(&k);
+        }
+    }
+    c.spawn().map(|_| ()).map_err(|e| format!("Gagal membuka jendela masuk: {e}"))
 }
 
 /// Hentikan jawaban yang sedang berjalan.
@@ -298,6 +340,16 @@ pub fn ai_cli_cancel(state: State<AiCliState>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn galat_masuk_dikenali() {
+        assert!(is_auth_error("Failed to authenticate: OAuth session expired and could not be refreshed"));
+        assert!(is_auth_error("Invalid API key · Please run /login"));
+        assert!(is_auth_error("ERROR: Not logged in. Run codex login"));
+        assert!(is_auth_error("unexpected status 401 Unauthorized"));
+        assert!(!is_auth_error("Batas pemakaian habis, coba lagi nanti"));
+        assert!(!is_auth_error("model not found"));
+    }
 
     #[test]
     fn model_dibersihkan() {

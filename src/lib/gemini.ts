@@ -15,7 +15,7 @@ interface GenResponse {
 
 export class AiError extends Error {
   constructor(
-    public code: "NO_KEY" | "KEY_INVALID" | "RATE_LIMIT" | "MODEL_NOT_FOUND" | "BLOCKED" | "EMPTY" | "CLI_MISSING" | "TIMEOUT" | "OTHER",
+    public code: "NO_KEY" | "KEY_INVALID" | "RATE_LIMIT" | "MODEL_NOT_FOUND" | "BLOCKED" | "EMPTY" | "CLI_MISSING" | "CLI_AUTH" | "TIMEOUT" | "OTHER",
     message: string,
   ) {
     super(message);
@@ -45,10 +45,18 @@ async function cli(s: Settings, system: string, prompt: string): Promise<string>
     if (msg.startsWith("CLI_MISSING")) {
       throw new AiError("CLI_MISSING", tr("{name} belum terpasang di laptop ini.", { name: PROVIDER_LABEL[provider] }));
     }
+    if (msg.startsWith("CLI_AUTH")) {
+      throw new AiError("CLI_AUTH", tr("Sesi masuk {name} di laptop ini sudah habis. Klik Masuk ulang, selesaikan di jendela yang terbuka, lalu coba lagi.", { name: PROVIDER_LABEL[provider] }));
+    }
     if (msg === "TIMEOUT") throw new AiError("TIMEOUT", tr(MESSAGES.TIMEOUT));
     if (msg === "EMPTY") throw new AiError("EMPTY", tr(MESSAGES.EMPTY));
     throw new AiError("OTHER", `${PROVIDER_LABEL[provider]}: ${tr(msg)}`);
   }
+}
+
+/** Buka jendela Terminal untuk masuk ulang ke Claude Code atau Codex. */
+export function loginCli(provider: "claude" | "codex"): Promise<void> {
+  return invoke<void>("ai_cli_login", { provider });
 }
 
 /** Hentikan jawaban dari Claude Code atau Codex yang sedang berjalan. */
@@ -63,6 +71,7 @@ function transcript(history: Turn[], question: string) {
 }
 
 function toError(e: unknown): AiError {
+  if (e instanceof AiError) return e;
   const s = String(e instanceof Error ? e.message : e);
   for (const code of ["NO_KEY", "KEY_INVALID", "RATE_LIMIT", "MODEL_NOT_FOUND"] as const) {
     if (s.startsWith(code)) return new AiError(code, tr(MESSAGES[code]));

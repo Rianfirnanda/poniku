@@ -200,6 +200,9 @@ export const EN: Record<string, string> = {
   "AI tidak memberi jawaban. Coba ulangi.": "The AI gave no answer. Please try again.",
   "AI terlalu lama menjawab. Coba lagi.": "The AI took too long to answer. Try again.",
   "{name} belum terpasang di laptop ini.": "{name} isn't installed on this laptop.",
+  "Sesi masuk {name} di laptop ini sudah habis. Klik Masuk ulang, selesaikan di jendela yang terbuka, lalu coba lagi.": "Your {name} sign-in on this laptop has expired. Click Sign in again, finish in the window that opens, then try again.",
+  "Masuk ulang": "Sign in again",
+  "Selesaikan masuk di jendela Terminal dan browser yang terbuka, tutup jendelanya, lalu klik Uji.": "Finish signing in in the Terminal and browser windows that opened, close the window, then click Test.",
   "Program AI berhenti tanpa pesan.": "The AI program stopped without a message.",
   "Mata uang {c} tidak dikenal": "Unknown currency {c}",
 

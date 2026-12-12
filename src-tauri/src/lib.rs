@@ -429,6 +429,7 @@ pub fn run() {
             aicli::ai_cli_status,
             aicli::ai_cli_ask,
             aicli::ai_cli_cancel,
+            aicli::ai_cli_login,
             hover::notch_ready,
             hover::set_hide_fullscreen,
             eco::set_auto_eco,

@@ -36,7 +36,7 @@
   import { RELEASES, type UpdateInfo } from "../lib/release";
   import { searchPlaces } from "../lib/geocode";
   import { loadIcs, parseIcs } from "../lib/calendar";
-  import { testKey, testCli, toError, resetModel } from "../lib/gemini";
+  import { testKey, testCli, loginCli, toError, resetModel, AiError } from "../lib/gemini";
   import type { AiProvider } from "../lib/settings";
 
   const PROVIDERS: { id: AiProvider; label: string; sub: string }[] = [
@@ -47,7 +47,7 @@
   type CliInfo = { provider: string; path: string | null; version: string | null };
   let cliInfo = $state<CliInfo[]>([]);
   let cliChecked = $state(false);
-  let cliTest = $state<{ state: "idle" | "testing" | "ok" | "error"; msg: string }>({ state: "idle", msg: "" });
+  let cliTest = $state<{ state: "idle" | "testing" | "ok" | "error"; msg: string; auth?: boolean }>({ state: "idle", msg: "" });
   async function checkCli() {
     cliChecked = false;
     cliInfo = await invoke<CliInfo[]>("ai_cli_status").catch(() => []);
@@ -59,9 +59,20 @@
       const r = await testCli($state.snapshot(s) as Settings);
       cliTest = { state: "ok", msg: tr("Tersambung. Jawaban: {text}", { text: r.slice(0, 60) }) };
     } catch (e) {
+      const err = toError(e);
+      cliTest = { state: "error", msg: err.message, auth: err instanceof AiError && err.code === "CLI_AUTH" };
+    }
+  }
+  async function cliLogin() {
+    try {
+      await loginCli(s.aiProvider as "claude" | "codex");
+      cliTest = { state: "idle", msg: "" };
+      cliLoginOpened = true;
+    } catch (e) {
       cliTest = { state: "error", msg: toError(e).message };
     }
   }
+  let cliLoginOpened = $state(false);
   import iconUrl from "../assets/icon.svg";
   import Toggle from "./Toggle.svelte";
   import Row from "./Row.svelte";
@@ -689,7 +700,7 @@
               <div class="group">
                 <Row label={tr("Program")} sub={info?.path ?? tr("Tidak ditemukan di laptop ini")}>
                   <button class="btn" onclick={checkCli}>{tr("Periksa ulang")}</button>
-                  <button class="btn" onclick={runCliTest} disabled={!info?.path || cliTest.state === "testing"}>{tr("Uji")}</button>
+                  <button class="btn" onclick={() => { cliLoginOpened = false; runCliTest(); }} disabled={!info?.path || cliTest.state === "testing"}>{tr("Uji")}</button>
                 </Row>
                 <Row label={tr("Model")} sub={s.aiProvider === "claude" ? tr("Bawaan mengikuti paket langganan Claude Anda.") : tr("Kosongkan untuk memakai model bawaan akun ChatGPT Anda.")}>
                   {#if s.aiProvider === "claude"}
@@ -710,6 +721,14 @@
                       {:else if cliTest.state === "ok"}<CircleCheck size={14} /> {cliTest.msg}
                       {:else}<CircleX size={14} /> {cliTest.msg}{/if}
                     </div>
+                    {#if cliTest.auth}
+                      <div><button class="btn primary" onclick={cliLogin}>{tr("Masuk ulang")}</button></div>
+                    {/if}
+                  </Row>
+                {/if}
+                {#if cliLoginOpened && cliTest.state === "idle"}
+                  <Row label={tr("Masuk ulang")} stack>
+                    <div class="status">{tr("Selesaikan masuk di jendela Terminal dan browser yang terbuka, tutup jendelanya, lalu klik Uji.")}</div>
                   </Row>
                 {/if}
               </div>

@@ -19,7 +19,7 @@
   import { hotkeyLabel, invoke, openSettings, openUrl } from "../../lib/api";
   import { evaluate, formatNumber, looksLikeMath, parseCurrency } from "../../lib/calc";
   import { convert, formatMoney } from "../../lib/currency";
-  import { ask, translate, cancelCli, AiError, PROVIDER_LABEL, type Turn } from "../../lib/gemini";
+  import { ask, translate, cancelCli, loginCli, AiError, PROVIDER_LABEL, type Turn } from "../../lib/gemini";
   import { renderMarkdown } from "../../lib/markdown";
   import { LANGUAGES, saveSettings } from "../../lib/settings";
   import { store, react, addTodo, showToast } from "../state.svelte";
@@ -304,6 +304,8 @@
         <span>{askState.error.message}</span>
         {#if askState.error.code === "NO_KEY" || askState.error.code === "KEY_INVALID"}
           <button class="pill primary" onclick={() => openSettings("ai")}>{tr("Atur kunci")}</button>
+        {:else if askState.error.code === "CLI_AUTH" && store.settings.aiProvider !== "gemini"}
+          <button class="pill primary" onclick={() => loginCli(store.settings.aiProvider as "claude" | "codex").catch(() => openSettings("ai"))}>{tr("Masuk ulang")}</button>
         {:else if askState.error.code === "CLI_MISSING" || store.settings.aiProvider !== "gemini"}
           <button class="pill primary" onclick={() => openSettings("ai")}>{tr("Pengaturan AI")}</button>
         {/if}
