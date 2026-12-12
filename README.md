@@ -60,8 +60,8 @@ Buka halaman [Releases](https://github.com/Rianfirnanda/cilukba/releases/latest)
 
 | Berkas | Untuk |
 | --- | --- |
-| `Cilukba_1.7.6_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
-| `Cilukba_1.7.6_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
+| `Cilukba_1.7.7_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
+| `Cilukba_1.7.7_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
 
 **Sudah memakai Poniku?** Cukup jalankan pemasang Cilukba. Poniku lama dicopot otomatis, sedangkan pengaturan dan data Anda tetap ada.
 
@@ -83,7 +83,7 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 
 ![Perekam](docs/rekam.png)
 
-**Perbarui otomatis.** Begitu ada versi baru, Cilukba mengunduh dan memasangnya sendiri saat poni sedang tidak dipakai, lalu muncul lagi dalam beberapa detik. Tidak perlu persetujuan atau klik apa pun, dan pengaturan serta data tetap ada. Versi portable hanya memberi tahu.
+**Perbarui otomatis.** Cilukba memeriksa versi baru setiap menit. Begitu ada, Cilukba mengunduh dan memasangnya sendiri saat poni sedang tidak dipakai, lalu muncul lagi dalam beberapa detik. Tidak perlu persetujuan atau klik apa pun, dan pengaturan serta data tetap ada. Versi portable hanya memberi tahu.
 
 **Tombol cepat.** Buka aplikasi, folder, berkas, dan situs favorit langsung dari poni. Cari nama aplikasinya, ketik alamat situs, atau seret berkas ke halaman itu.
 

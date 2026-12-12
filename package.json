@@ -1,7 +1,7 @@
 {
   "name": "cilukba",
   "private": true,
-  "version": "1.7.6",
+  "version": "1.7.7",
   "description": "Poni kecil yang hidup di bagian atas layar Windows",
   "type": "module",
   "scripts": {

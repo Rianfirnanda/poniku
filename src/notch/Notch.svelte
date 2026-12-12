@@ -313,6 +313,29 @@
     invoke("release_focus").catch(() => {});
   }
 
+  // Panah keyboard memindah halaman selama poni terbuka, meski jendela lain yang sedang difokus.
+  const navKeys = $derived(mode === "open" && !store.keyboard && !store.focused);
+  $effect(() => {
+    invoke("set_nav_keys", { on: navKeys }).catch(() => {});
+  });
+
+  // Pindah ke Tanya (geser, panah, atau titik) langsung siap diketik, tanpa perlu diklik dulu.
+  let lastPanel = store.panel;
+  $effect(() => {
+    const p = store.panel;
+    const open = mode === "open";
+    untrack(() => {
+      if (open && p === "ask" && lastPanel !== "ask") {
+        invoke("focus_notch")
+          .then(() => tick())
+          .then(() => window.dispatchEvent(new CustomEvent("cilukba:focus-ask")))
+          .catch(() => {});
+      }
+      // Membuka poni lewat hover tidak merebut fokus; hanya berpindah ke Tanya yang melakukannya.
+      lastPanel = p;
+    });
+  });
+
   function go(d: 1 | -1) {
     store.panel = neighbor(store.panel, d, store.settings.hiddenPages);
   }
@@ -328,8 +351,12 @@
       close();
       return;
     }
-    if (!store.open || isField(e.target)) return;
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    if (!store.open) return;
+    const arrow = e.key === "ArrowRight" || e.key === "ArrowLeft";
+    // Di kotak ketik yang masih kosong, panah tetap memindah halaman.
+    const emptyText = (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) && e.target.value === "";
+    if (isField(e.target) && !(arrow && emptyText)) return;
+    if (arrow) {
       e.preventDefault();
       go(e.key === "ArrowRight" ? 1 : -1);
     } else if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -637,7 +664,9 @@
       offs.push(await listen("file-drag-end", () => (store.draggingOut = false)));
       offs.push(
         await listen<string>("hotkey", async (e) => {
-          if (e.payload === "ask") {
+          if (e.payload === "prev" || e.payload === "next") {
+            if (store.open) go(e.payload === "next" ? 1 : -1);
+          } else if (e.payload === "ask") {
             store.panel = "ask";
             store.open = true;
             store.keyboard = true;
@@ -876,9 +905,7 @@
           </div>
         {/if}
 
-        {#if !askMode}
-          <div class="dots-wrap"><Dots ongo={go} /></div>
-        {/if}
+        <div class="dots-wrap"><Dots ongo={go} /></div>
       </div>
 
     </div>

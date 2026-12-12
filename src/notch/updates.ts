@@ -7,8 +7,9 @@ import { showToast, store } from "./state.svelte";
 import { rec } from "./recording.svelte";
 import { askState } from "./panels/askState.svelte";
 
-const FIRST_CHECK = 20_000;
-const EVERY = 3 * 3_600_000;
+const FIRST_CHECK = 15_000;
+// Tiap menit: satu berkas kecil (latest.json, kurang dari 1 KB) dari GitHub.
+const EVERY = 60_000;
 
 let pending: UpdateInfo | null = null;
 let announced = "";
@@ -54,6 +55,7 @@ function tryPending() {
 }
 
 async function check() {
+  if (installing) return;
   const info = await invoke<UpdateInfo | null>("update_check").catch(() => null);
   pending = null;
   if (!info) return;

@@ -11,7 +11,6 @@
   import Calculator from "@lucide/svelte/icons/calculator";
   import ArrowRightLeft from "@lucide/svelte/icons/arrow-right-left";
   import ClipboardList from "@lucide/svelte/icons/clipboard-list";
-  import X from "@lucide/svelte/icons/x";
   import Bell from "@lucide/svelte/icons/bell";
   import ScanText from "@lucide/svelte/icons/scan-text";
   import { asksReminder, parseReminder } from "../../lib/remind";
@@ -267,7 +266,6 @@
     >
       <Languages size={15} strokeWidth={2} />
     </button>
-    <button class="rbtn" title={tr("Tutup Tanya")} onclick={() => (store.panel = "music")}><X size={15} strokeWidth={2.2} /></button>
   </div>
 
   {#if quick || askState.error || askState.busy || askState.turns.length || askState.result || (!hasKey && askState.mode === "ask")}

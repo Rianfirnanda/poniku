@@ -67,6 +67,9 @@ const REC_KEYS: [(Modifiers, Code, &str); 3] = [
 ];
 
 static ASK_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+// Panah kiri/kanan untuk pindah halaman; hanya terdaftar selama poni terbuka tanpa fokus ketik.
+static NAV_PREV_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static NAV_NEXT_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static OCR_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static TRANSLATE_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static MIC_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -312,6 +315,24 @@ fn quit_app(app: AppHandle) {
 
 struct TrayToggle(CheckMenuItem<tauri::Wry>);
 
+/// Selama poni terbuka, panah kiri/kanan memindah halaman meski jendela poni tidak difokus.
+/// Dilepas lagi begitu poni tertutup atau kotak ketik di poni aktif, supaya aplikasi lain tidak terganggu.
+#[tauri::command]
+fn set_nav_keys(app: AppHandle, on: bool) {
+    let gs = app.global_shortcut();
+    for (code, slot) in [(Code::ArrowLeft, &NAV_PREV_ID), (Code::ArrowRight, &NAV_NEXT_ID)] {
+        let sc = Shortcut::new(None, code);
+        if on {
+            if !gs.is_registered(sc) && gs.register(sc).is_ok() {
+                slot.store(sc.id(), Ordering::SeqCst);
+            }
+        } else if gs.is_registered(sc) {
+            let _ = gs.unregister(sc);
+            slot.store(0, Ordering::SeqCst);
+        }
+    }
+}
+
 fn register_hotkeys(app: &AppHandle) {
     let gs = app.global_shortcut();
     let mut status = Vec::new();
@@ -388,7 +409,11 @@ pub fn run() {
                         return;
                     }
                     let id = shortcut.id();
-                    if id == ASK_ID.load(Ordering::SeqCst) {
+                    if id == NAV_PREV_ID.load(Ordering::SeqCst) {
+                        let _ = app.emit_to("main", "hotkey", "prev");
+                    } else if id == NAV_NEXT_ID.load(Ordering::SeqCst) {
+                        let _ = app.emit_to("main", "hotkey", "next");
+                    } else if id == ASK_ID.load(Ordering::SeqCst) {
                         focus_notch(app.clone());
                         let _ = app.emit_to("main", "hotkey", "ask");
                     } else if id == OCR_ID.load(Ordering::SeqCst) {
@@ -430,6 +455,7 @@ pub fn run() {
             aicli::ai_cli_ask,
             aicli::ai_cli_cancel,
             aicli::ai_cli_login,
+            set_nav_keys,
             hover::notch_ready,
             hover::set_hide_fullscreen,
             eco::set_auto_eco,
