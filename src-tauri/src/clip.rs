@@ -62,7 +62,7 @@ pub fn start(app: AppHandle) {
     std::thread::spawn(move || {
         let mut seq = unsafe { GetClipboardSequenceNumber() };
         loop {
-            std::thread::sleep(Duration::from_millis(500));
+            std::thread::sleep(crate::eco::stretch(Duration::from_millis(500)));
             let now = unsafe { GetClipboardSequenceNumber() };
             if now == seq {
                 continue;

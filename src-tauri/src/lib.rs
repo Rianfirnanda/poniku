@@ -7,6 +7,7 @@ mod controls;
 mod downloads;
 mod dragout;
 mod dropin;
+mod eco;
 mod hover;
 mod launcher;
 mod media;
@@ -15,6 +16,7 @@ mod netwatch;
 mod notifications;
 mod ocr;
 mod osd;
+mod procs;
 mod recorder;
 mod secret;
 mod share;
@@ -177,12 +179,10 @@ struct CursorPos {
 /// Posisi kursor relatif terhadap jendela poni (satuan logis), untuk mata yang melirik.
 #[tauri::command]
 fn cursor_pos(app: AppHandle) -> Option<CursorPos> {
-    let window = app.get_webview_window("main")?;
-    let h = win::hwnd(window.hwnd().ok()?.0 as isize);
+    // Letak jendela diambil dari pemantau kursor: bertanya ke Tauri harus menunggu utas jendela.
+    let o = app.state::<hover::HoverState>().origin()?;
     let (cx, cy) = win::cursor()?;
-    let r = win::window_rect(h)?;
-    let s = win::scale_for(h);
-    Some(CursorPos { x: (cx - r.left) as f64 / s, y: (cy - r.top) as f64 / s })
+    Some(CursorPos { x: f64::from(cx - o.left) / o.scale, y: f64::from(cy - o.top) / o.scale })
 }
 
 /// Simpan foto dari Cermin ke folder Gambar\Cilukba, lalu kembalikan lokasinya.
@@ -431,6 +431,8 @@ pub fn run() {
             aicli::ai_cli_cancel,
             hover::notch_ready,
             hover::set_hide_fullscreen,
+            eco::set_auto_eco,
+            eco::eco_state,
             media::media_cmd,
             media::media_state,
             net::fetch_text,
@@ -511,6 +513,7 @@ pub fn run() {
             app.state::<hover::HoverState>()
                 .hide_fullscreen
                 .store(flag("hideFullscreen", true), Ordering::SeqCst);
+            eco::set_auto_flag(flag("autoEco", true));
             app.state::<clip::ClipState>()
                 .enabled
                 .store(flag("clipboardHistory", true), Ordering::SeqCst);
@@ -547,6 +550,7 @@ pub fn run() {
             build_tray(&handle)?;
             register_hotkeys(&handle);
             hover::start(handle.clone());
+            eco::start(handle.clone());
             media::start(handle.clone());
             osd::start(handle.clone());
             notifications::start(handle.clone());

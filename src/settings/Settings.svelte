@@ -210,6 +210,11 @@
     invoke("set_hide_fullscreen", { on: v }).catch(() => {});
     save();
   }
+  function setAutoEco(v: boolean) {
+    s.autoEco = v;
+    invoke("set_auto_eco", { on: v }).catch(() => {});
+    save();
+  }
   function setClipboard(v: boolean) {
     s.clipboardHistory = v;
     invoke("clip_set_enabled", { on: v }).catch(() => {});
@@ -599,6 +604,9 @@
               </Row>
               <Row label={tr("Kurangi gerakan")} sub={tr("Matikan animasi pegas dan transisi.")}>
                 <Toggle label={tr("Kurangi gerakan")} bind:checked={s.reduceMotion} onchange={save} />
+              </Row>
+              <Row label={tr("Hemat otomatis")} sub={tr("Kurangi gerakan sendiri saat laptop sedang sibuk atau Penghemat Baterai menyala.")}>
+                <Toggle label={tr("Hemat otomatis")} checked={s.autoEco} onchange={setAutoEco} />
               </Row>
             </div>
             <h2>{tr("Halaman di poni")}</h2>

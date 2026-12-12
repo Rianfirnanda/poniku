@@ -115,7 +115,7 @@
     const t = size;
     const det = askMode ? 1 : 0;
     if (!ready) return;
-    if (store.settings.reduceMotion) {
+    if (store.calm) {
       W.snap(t.w);
       H.snap(t.h);
       DET.snap(det);
@@ -208,7 +208,7 @@
 
   // Hanya opacity dan transform yang dianimasikan: dikerjakan kartu grafis tanpa membebani prosesor utama.
   function pageIn(_n: Element, { d }: { d: number }) {
-    if (store.settings.reduceMotion) return { duration: 0 };
+    if (store.calm) return { duration: 0 };
     return {
       duration: 460,
       delay: 40,
@@ -218,7 +218,7 @@
     };
   }
   function pageOut(_n: Element) {
-    if (store.settings.reduceMotion) return { duration: 0 };
+    if (store.calm) return { duration: 0 };
     return {
       duration: 130,
       css: (t: number) => `opacity:${t * t};transform:translateX(${(t - 1) * dir * 18}px) scale(${0.985 + t * 0.015})`,
@@ -354,7 +354,7 @@
   let swipeEl: HTMLElement | undefined = $state();
   let settleT: ReturnType<typeof setTimeout> | undefined;
   function follow(x: number) {
-    if (!swipeEl || store.settings.reduceMotion) return;
+    if (!swipeEl || store.calm) return;
     swipeEl.style.transition = "none";
     swipeEl.style.translate = `${x}px 0`;
     swipeEl.style.opacity = String(1 - Math.min(1, Math.abs(x) / 20) * 0.14);
@@ -416,7 +416,7 @@
   let spotX = 0;
   let spotY = 0;
   function onSpot(e: PointerEvent) {
-    if (mode !== "open" || askMode || e.pointerType === "touch" || store.settings.reduceMotion || !notchEl) return;
+    if (mode !== "open" || askMode || e.pointerType === "touch" || store.calm || !notchEl) return;
     // Letak poni diukur ulang paling sering tiap 0,3 detik; mengukurnya memaksa tata letak dihitung.
     if (!spotBox || e.timeStamp - spotBoxAt > 300) {
       spotBox = notchEl.getBoundingClientRect();
@@ -621,6 +621,9 @@
           if (!demo) store.hovered = e.payload;
         }),
       );
+      // Laptop sibuk atau Penghemat Baterai menyala: gerakan dikurangi sampai keadaannya reda.
+      offs.push(await listen<boolean>("eco", (e) => (store.eco = e.payload)));
+      store.eco = await invoke<boolean>("eco_state").catch(() => false);
       offs.push(
         await listen<number>("notch-cx", (e) => (cx = e.payload)),
         await listen<boolean>("covered", (e) => {
@@ -717,7 +720,7 @@
 
 <div
   class="notch-root"
-  class:reduce-motion={store.settings.reduceMotion}
+  class:reduce-motion={store.calm}
   data-theme={store.settings.theme}
   data-mode={lightOn && mode !== "idle" ? "light" : "dark"}
   style:--accent={accent}

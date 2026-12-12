@@ -58,6 +58,8 @@ export interface Settings {
   lyricsInNotch: boolean;
   clipboardHistory: boolean;
   reduceMotion: boolean;
+  /** Mengalah otomatis: gerakan dikurangi saat laptop sibuk atau Penghemat Baterai menyala. */
+  autoEco: boolean;
   aiModel: string;
   /** Sumber AI: Gemini (kunci API) atau langganan yang terpasang di laptop. */
   aiProvider: AiProvider;
@@ -117,6 +119,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lyricsInNotch: true,
   clipboardHistory: true,
   reduceMotion: false,
+  autoEco: true,
   aiModel: "gemini-flash-latest",
   aiProvider: "gemini",
   claudeModel: "",
@@ -223,7 +226,7 @@ export function normalize(raw: unknown): Settings {
   if (!MASCOTS.some((m) => m.id === s.mascot)) s.mascot = "eyes";
   if (!Array.isArray(s.hiddenPages)) s.hiddenPages = [];
   s.hiddenPages = s.hiddenPages.filter((p) => typeof p === "string" && p !== "music");
-  for (const k of ["winNotifications", "hideNotificationText", "osd", "downloadAlerts", "meetingReminder", "batteryAlerts", "recTranscribe", "netAlerts", "recSummary"] as const) {
+  for (const k of ["winNotifications", "hideNotificationText", "osd", "downloadAlerts", "meetingReminder", "batteryAlerts", "recTranscribe", "netAlerts", "recSummary", "autoEco"] as const) {
     if (typeof s[k] !== "boolean") s[k] = DEFAULT_SETTINGS[k];
   }
   if (![0, 20, 30, 45, 60].includes(s.eyeRestMin)) s.eyeRestMin = 0;

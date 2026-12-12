@@ -88,7 +88,7 @@ pub fn start(app: AppHandle) {
         let mut watcher = Watcher::default();
         watcher.reset(&list(&dir));
         loop {
-            std::thread::sleep(Duration::from_millis(2000));
+            std::thread::sleep(crate::eco::stretch(Duration::from_millis(2000)));
             let files = list(&dir);
             if !ENABLED.load(Ordering::SeqCst) {
                 watcher.reset(&files);

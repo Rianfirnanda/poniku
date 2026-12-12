@@ -60,8 +60,8 @@ Buka halaman [Releases](https://github.com/Rianfirnanda/cilukba/releases/latest)
 
 | Berkas | Untuk |
 | --- | --- |
-| `Cilukba_1.7.2_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
-| `Cilukba_1.7.2_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
+| `Cilukba_1.7.3_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
+| `Cilukba_1.7.3_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
 
 **Sudah memakai Poniku?** Cukup jalankan pemasang Cilukba. Poniku lama dicopot otomatis, sedangkan pengaturan dan data Anda tetap ada.
 
@@ -125,9 +125,11 @@ Syarat: Windows 10 (versi 1809 ke atas) atau Windows 11, 64-bit. WebView2 sudah 
 
 ![Sholat](docs/sholat.png)
 
-**Sistem.** Pemakaian CPU, memori, dan ruang disk C:, kecepatan unduh dan unggah dengan grafik, serta berapa lama laptop sudah menyala.
+**Sistem.** Pemakaian CPU, memori, dan ruang disk C:, kecepatan unduh dan unggah dengan grafik, tiga proses yang paling banyak memakai prosesor, serta berapa lama laptop sudah menyala.
 
 ![Sistem](docs/sistem.png)
+
+**Hemat otomatis.** Saat laptop sibuk (prosesor di atas 85% selama beberapa detik) atau Penghemat Baterai Windows menyala, Cilukba mengalah: gerakan dikurangi, mata berhenti mengikuti kursor, dan pekerjaan latar dijarangkan. Setelah laptop lengang, semuanya kembali. Bisa dimatikan di Pengaturan.
 
 **Cermin.** Kamera laptop tampil di dalam poni untuk berkaca sebelum rapat. Ada lampu cermin (bingkai putih terang yang menerangi wajah), tombol balik gambar, dan foto dengan hitung mundur 3 detik yang disimpan ke folder Gambar\Cilukba. Kamera langsung mati begitu poni ditutup atau Anda pindah halaman.
 
@@ -208,8 +210,11 @@ npm run tauri dev      # mode pengembangan
 npm run tauri build    # membuat installer di src-tauri/target/release/bundle/nsis
 npm test               # uji logika (waktu sholat, kalkulator, lirik, dll.)
 npm run check          # pemeriksaan tipe
+npm run perf           # penjaga performa: poni yang diam tidak boleh meminta bingkai baru
 node scripts/rilis.mjs # membuat berkas rilis bertanda tangan (butuh kunci pembaruan)
 ```
+
+Rilis resmi dibangun GitHub Actions (alur kerja Rilis): dorong tag seperti `v1.7.3` yang sama dengan versi di `src-tauri/tauri.conf.json`, lalu semua uji dan penjaga performa dijalankan, pemasangnya dibangun dan ditandatangani, dan rilisnya terbit. Kunci pembaruan disimpan di GitHub Secrets (`TAURI_SIGNING_PRIVATE_KEY`), bukan di repositori.
 
 Dibuat dengan [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev), dan Rust. Ikon dari [Lucide](https://lucide.dev), huruf [Inter](https://rsms.me/inter/), [Nunito](https://fonts.google.com/specimen/Nunito), dan [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk).
 

@@ -23,6 +23,8 @@
     netDown: number;
     netUp: number;
     uptimeS: number;
+    /** Proses terberat menurut prosesor, persen dari seluruh kapasitas. */
+    top?: { name: string; cpu: number }[];
   }
 
   let s = $state<Stats | null>(null);
@@ -84,6 +86,10 @@
         ]
       : [],
   );
+
+  // Batang tiap proses dibandingkan dengan yang terberat, bukan dengan 100%, supaya selisihnya terlihat.
+  const topMax = $derived(Math.max(1, ...(s?.top ?? []).map((p) => p.cpu)));
+  const pct = (v: number) => `${v >= 10 ? Math.round(v) : v.toFixed(1)}%`;
 
   function spark(vals: number[], w: number, h: number) {
     // Skala minimal 20 kB/s agar lalu lintas kecil tidak terlihat seperti lonjakan.
@@ -147,6 +153,19 @@
         <path d={spark(down, 400, 40)} class="ln d" />
         <path d={spark(up, 400, 40)} class="ln u" />
       </svg>
+    </div>
+  {/if}
+
+  {#if s?.top?.length}
+    <div class="top">
+      <span class="toph">{tr("Proses terberat")}</span>
+      {#each s.top as p (p.name)}
+        <div class="proc">
+          <span class="pname" title={p.name}>{p.name}</span>
+          <span class="pbar" aria-hidden="true"><i style:transform="scaleX({Math.max(0.03, p.cpu / topMax)})"></i></span>
+          <b class="tnum">{pct(p.cpu)}</b>
+        </div>
+      {/each}
     </div>
   {/if}
 
@@ -241,6 +260,53 @@
     text-align: center;
     font-size: 12px;
     color: rgb(var(--ink) / 0.45);
+  }
+  .top {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px 12px 9px;
+    border-radius: 14px;
+    background: rgb(var(--ink) / 0.05);
+    font-size: 12px;
+  }
+  .toph {
+    font-size: 11px;
+    font-weight: 650;
+    color: rgb(var(--ink) / 0.5);
+  }
+  .proc {
+    display: grid;
+    grid-template-columns: minmax(0, 118px) 1fr 42px;
+    align-items: center;
+    gap: 8px;
+  }
+  .pname {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: rgb(var(--ink));
+  }
+  .pbar {
+    height: 5px;
+    border-radius: 2.5px;
+    background: rgb(var(--ink) / 0.08);
+    overflow: hidden;
+  }
+  .pbar i {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 2.5px;
+    background: linear-gradient(90deg, #40c8e0, #0a84ff);
+    /* Panjang batang diubah lewat transform, yang dikerjakan kartu grafis. */
+    transform-origin: 0 50%;
+    transition: transform 0.5s var(--spring);
+  }
+  .proc b {
+    text-align: right;
+    font-weight: 650;
+    color: rgb(var(--ink));
   }
   .ping {
     display: flex;

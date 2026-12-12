@@ -129,6 +129,8 @@ class Store {
   sliding = $state(false);
   /** Ada jendela (misalnya tab browser) tepat di bawah poni. */
   covered = $state(false);
+  /** Mode hemat otomatis menyala: laptop sedang sibuk atau Penghemat Baterai aktif. */
+  eco = $state(false);
   /** Intip lagu singkat saat lagu berganti. */
   peek = $state<{ key: string; title: string; artist: string; app: string } | null>(null);
   now = $state(Date.now());
@@ -166,6 +168,11 @@ class Store {
     endsAt: 0,
     remaining: DEFAULT_SETTINGS.focusMin * 60_000,
   });
+
+  /** Gerakan dikurangi: pilihan pengguna, atau mode hemat otomatis sedang menyala. */
+  get calm() {
+    return this.settings.reduceMotion || this.eco;
+  }
 
   /** Posisi lagu saat ini, diperkirakan dari waktu pembaruan terakhir. */
   get positionMs() {

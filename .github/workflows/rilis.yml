@@ -1,0 +1,129 @@
+name: Rilis
+
+# Menguji dan merilis Cilukba di server GitHub, bukan di laptop.
+# - Mendorong tag seperti "v1.7.3" menguji, membangun, menandatangani, lalu menerbitkan rilisnya.
+#   Cilukba yang terpasang memperbarui dirinya dari latest.json di rilis terbaru.
+# - "Run workflow" di tab Actions menjalankan semuanya KECUALI menerbitkan rilis, untuk mencoba.
+#   Hasil bangunannya bisa diunduh sebagai artefak.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      catatan:
+        description: "Catatan singkat untuk bangunan percobaan"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rilis-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rilis:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versi sama dengan tag
+        if: github.ref_type == 'tag'
+        run: |
+          versi="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          if [ "$GITHUB_REF_NAME" != "v$versi" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME tidak sama dengan versi aplikasi v$versi. Naikkan versi dulu, lalu buat tag lagi."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          # Hasil kompilasi tetap disimpan walau langkah sesudahnya gagal, jadi percobaan ulang lebih cepat.
+          cache-on-failure: true
+
+      - run: npm ci
+
+      - name: Periksa tampilan
+        run: npm run check
+
+      - name: Uji tampilan
+        run: npm test
+
+      - name: Uji Rust
+        working-directory: src-tauri
+        run: cargo test --lib
+
+      - name: Penjaga performa
+        run: npm run perf
+
+      - name: Cek kunci tanda tangan
+        id: kunci
+        env:
+          KUNCI: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -n "$KUNCI" ]; then echo "ada=true" >> "$GITHUB_OUTPUT"; else
+            echo "ada=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Kunci pembaruan (TAURI_SIGNING_PRIVATE_KEY) tidak ada di Secrets, jadi pemasang tidak dibangun."
+          fi
+
+      - name: Catatan rilis
+        id: catatan
+        env:
+          CATATAN: ${{ inputs.catatan }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            # Checkout menyimpan tag sebagai penunjuk biasa; ambil lagi agar isi catatan tag terbaca.
+            git fetch --force --depth=1 origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME" || true
+            catatan="$(git tag -l --format='%(contents:subject)' "$GITHUB_REF_NAME")"
+          else
+            catatan="$CATATAN"
+          fi
+          echo "teks=$catatan" >> "$GITHUB_OUTPUT"
+
+      - name: Bangun pemasang bertanda tangan
+        if: steps.kunci.outputs.ada == 'true'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          CATATAN: ${{ steps.catatan.outputs.teks }}
+        run: node scripts/rilis.mjs "$CATATAN"
+
+      - name: Simpan hasil bangunan (percobaan)
+        if: steps.kunci.outputs.ada == 'true' && github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cilukba-percobaan
+          path: src-tauri/target/release/rilis/
+          retention-days: 3
+
+      - name: Terbitkan rilis
+        if: steps.kunci.outputs.ada == 'true' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CATATAN: ${{ steps.catatan.outputs.teks }}
+        run: |
+          versi="${GITHUB_REF_NAME#v}"
+          hasil=src-tauri/target/release/rilis
+          berkas=("$hasil/Cilukba_${versi}_x64-setup.exe" "$hasil/Cilukba_${versi}_x64_portable.exe" "$hasil/latest.json")
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${berkas[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${berkas[@]}" --title "Cilukba $versi" --notes "$CATATAN" --verify-tag
+          fi

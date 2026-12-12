@@ -184,7 +184,7 @@ pub fn start(app: AppHandle) {
         let mut icons = HashMap::new();
         let mut asked = false;
         loop {
-            std::thread::sleep(Duration::from_millis(1200));
+            std::thread::sleep(crate::eco::stretch(Duration::from_millis(1200)));
             if !ENABLED.load(Ordering::SeqCst) {
                 seen = None;
                 continue;

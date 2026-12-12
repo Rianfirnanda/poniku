@@ -69,6 +69,11 @@
   const FOLLOW_MS = 3500;
   let rect: DOMRect | undefined;
   let rectAt = 0;
+  // Pandangan dibulatkan ke kelipatan 0,1 (pupil bergeser < 0,3 piksel per tingkat): geseran kursor
+  // yang tidak terlihat tidak lagi membangunkan pegas dan menggambar ulang mata.
+  const steps = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * 10) / 10;
+  // Saat laptop sedang sibuk mata tidak mengikuti kursor, hanya melirik sendiri.
+  const follows = $derived(!paused && !store.eco);
   $effect(() => {
     const m = mood;
     let tx = saccade.x;
@@ -86,7 +91,7 @@
     } else if (m === "sleepy") {
       tx = saccade.x * 0.3;
       ty = 0.45;
-    } else if (svg && !paused && eyesCursor.x >= -5000) {
+    } else if (svg && follows && eyesCursor.x >= -5000) {
       const since = Date.now() - eyesCursor.movedAt;
       if (since < FOLLOW_MS) {
         // Ukur letak mata paling sering tiap 0,4 detik; membacanya memaksa tata letak dihitung ulang.
@@ -98,16 +103,22 @@
         if (rect.width > 0) {
           const dx = eyesCursor.x - (rect.left + rect.width / 2);
           const dy = eyesCursor.y - (rect.top + rect.height / 2);
-          tx = Math.max(-1, Math.min(1, dx / 260));
-          ty = Math.max(-1, Math.min(1, dy / 150));
+          tx = steps(dx / 260);
+          ty = steps(dy / 150);
         }
         // Setelah kursor diam sebentar, kembali melirik sendiri.
         release = setTimeout(() => (saccade = { ...saccade }), FOLLOW_MS - since + 30);
       }
     }
     if (m === "surprised") ty = Math.min(ty, -0.25);
-    LX.target = tx;
-    LY.target = ty;
+    if (store.calm) {
+      // Gerakan dikurangi: pandangan langsung berpindah, tanpa pegas yang menggambar tiap bingkai.
+      LX.snap(tx);
+      LY.snap(ty);
+    } else {
+      LX.target = tx;
+      LY.target = ty;
+    }
     return () => clearTimeout(release);
   });
 
@@ -127,7 +138,8 @@
   // Berkedip, melirik, dan memantau kursor hanya selama mata terlihat.
   $effect(() => {
     if (paused) return;
-    const stop = watchCursor();
+    // Pembacaan kursor hanya berjalan selama mata memang mengikutinya.
+    const stop = follows ? watchCursor() : () => {};
     let alive = true;
     let bt: ReturnType<typeof setTimeout>;
     let st: ReturnType<typeof setTimeout>;
@@ -137,7 +149,7 @@
       bt = setTimeout(
         () => {
           if (!alive) return;
-          if (!store.settings.reduceMotion) blink(!slow && Math.random() < 0.2);
+          if (!store.calm) blink(!slow && Math.random() < 0.2);
           nextBlink();
         },
         (slow ? 1800 : 2300) + Math.random() * 3400,
@@ -273,7 +285,7 @@
   <svg
     bind:this={svg}
     class="eyes"
-    class:vibe={mood === "vibe" && !store.settings.reduceMotion && !paused}
+    class:vibe={mood === "vibe" && !store.calm && !paused}
     class:poke
     width={W}
     height={H}
@@ -328,7 +340,7 @@
       {/if}
     {/each}
   </svg>
-  {#if mood === "sleepy" && size >= 10 && !store.settings.reduceMotion && !paused}
+  {#if mood === "sleepy" && size >= 10 && !store.calm && !paused}
     <span class="zzz" aria-hidden="true"><i>z</i><i>z</i></span>
   {/if}
   </span>

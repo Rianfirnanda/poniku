@@ -292,6 +292,7 @@ export const EN: Record<string, string> = {
 
   // Sistem
   "Membaca kondisi laptop...": "Reading laptop status...",
+  "Proses terberat": "Heaviest processes",
   "CPU": "CPU",
   "prosesor": "processor",
   "Memori": "Memory",
@@ -393,6 +394,9 @@ export const EN: Record<string, string> = {
   "Gaya Warna sampul memakai warna dari sampul lagu.": "The Album color style uses colors from the song's cover.",
   "Kurangi gerakan": "Reduce motion",
   "Matikan animasi pegas dan transisi.": "Turn off spring animations and transitions.",
+  "Hemat otomatis": "Auto power saving",
+  "Kurangi gerakan sendiri saat laptop sedang sibuk atau Penghemat Baterai menyala.":
+    "Reduce motion automatically while the laptop is busy or Battery Saver is on.",
   "Halaman di poni": "Pages in the notch",
 
   // Pengaturan: Tanya AI

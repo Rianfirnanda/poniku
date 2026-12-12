@@ -1,9 +1,14 @@
 //! Volume speaker dan mikrofon lewat Core Audio Windows.
+use std::sync::mpsc::Sender;
+
 use serde::Serialize;
-use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+use windows::core::implement;
+use windows::Win32::Media::Audio::Endpoints::{
+    IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl,
+};
 use windows::Win32::Media::Audio::{
     eCapture, eCommunications, eConsole, eRender, EDataFlow, ERole, IMMDevice, IMMDeviceEnumerator,
-    MMDeviceEnumerator,
+    MMDeviceEnumerator, AUDIO_VOLUME_NOTIFICATION_DATA,
 };
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED,
@@ -79,6 +84,41 @@ impl Endpoint {
     pub fn set_mute(&self, muted: bool) -> Result<(), String> {
         unsafe { self.volume.SetMute(muted, std::ptr::null()) }.map_err(|e| e.message())
     }
+
+    /// Minta Windows memberi tahu (satu ping ke `tx`) setiap kali volume atau bisu perangkat ini
+    /// berubah, sehingga tidak perlu membacanya terus-menerus. Kosong bila perangkat menolak.
+    pub fn watch(&self, tx: Sender<()>) -> Option<Watch> {
+        let callback: IAudioEndpointVolumeCallback = Ping(tx).into();
+        unsafe { self.volume.RegisterControlChangeNotify(&callback) }.ok()?;
+        Some(Watch { volume: self.volume.clone(), callback })
+    }
+}
+
+/// Penerima pemberitahuan dari Windows. Dipanggil dari utas milik Windows, jadi hanya
+/// mengirim ping dan segera kembali.
+#[implement(IAudioEndpointVolumeCallback)]
+struct Ping(Sender<()>);
+
+#[allow(non_snake_case)]
+impl IAudioEndpointVolumeCallback_Impl for Ping_Impl {
+    fn OnNotify(&self, _data: *mut AUDIO_VOLUME_NOTIFICATION_DATA) -> windows::core::Result<()> {
+        let _ = self.0.send(());
+        Ok(())
+    }
+}
+
+/// Pendaftaran pemberitahuan yang masih berlaku; berhenti sendiri saat dilepas.
+pub struct Watch {
+    volume: IAudioEndpointVolume,
+    callback: IAudioEndpointVolumeCallback,
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = self.volume.UnregisterControlChangeNotify(&self.callback);
+        }
+    }
 }
 
 /// Aplikasi rapat memakai perangkat "komunikasi", aplikasi lain perangkat biasa,
@@ -95,5 +135,40 @@ pub fn set_mic_mute(muted: bool) -> Result<(), String> {
         Ok(())
     } else {
         Err("NO_MIC".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    /// Uji manual: membisukan mikrofon sesaat lalu memulihkannya. Windows harus memberi tahu
+    /// kedua kalinya, dan berhenti memberi tahu setelah pendaftaran dilepas.
+    #[test]
+    #[ignore]
+    fn windows_memberi_tahu_saat_mikrofon_berubah() {
+        com_init();
+        let mic = Endpoint::mic().expect("mikrofon");
+        let before = mic.level().unwrap().muted;
+        let (tx, rx) = std::sync::mpsc::channel();
+        let watch = mic.watch(tx).expect("pendaftaran pemberitahuan");
+
+        set_mic_mute(!before).unwrap();
+        let first = rx.recv_timeout(Duration::from_secs(2)).is_ok();
+        while rx.try_recv().is_ok() {}
+        set_mic_mute(before).unwrap();
+        let second = rx.recv_timeout(Duration::from_secs(2)).is_ok();
+
+        drop(watch);
+        while rx.try_recv().is_ok() {}
+        set_mic_mute(!before).unwrap();
+        set_mic_mute(before).unwrap();
+        let after_drop = rx.recv_timeout(Duration::from_millis(600)).is_ok();
+
+        assert_eq!(mic.level().unwrap().muted, before, "keadaan mikrofon dipulihkan");
+        assert!(first, "tidak ada pemberitahuan saat dibisukan");
+        assert!(second, "tidak ada pemberitahuan saat dipulihkan");
+        assert!(!after_drop, "masih ada pemberitahuan setelah dilepas");
     }
 }

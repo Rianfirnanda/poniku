@@ -55,7 +55,7 @@
   let blinkUntil = 0;
   let center = $state({ x: 0, y: 0 });
 
-  const reduce = $derived(store.settings.reduceMotion);
+  const reduce = $derived(store.calm);
 
   function say(text: string, ms = 1700) {
     clearTimeout(bubbleTimer);
@@ -191,7 +191,8 @@
   $effect(() => {
     if (paused) return;
     resume?.();
-    return watchCursor();
+    // Saat laptop sibuk maskot tidak mengikuti kursor, jadi kursornya pun tidak dibaca.
+    return store.eco ? undefined : watchCursor();
   });
 
   onMount(() => {

@@ -3,6 +3,8 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use serde::Serialize;
+
+use crate::procs::{self, TopProc};
 use windows::core::w;
 use windows::Win32::Foundation::FILETIME;
 use windows::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_TABLE2};
@@ -24,6 +26,8 @@ pub struct SysStats {
     pub net_down: f64,
     pub net_up: f64,
     pub uptime_s: u64,
+    /// Proses yang paling banyak memakai prosesor.
+    pub top: Vec<TopProc>,
 }
 
 struct Prev {
@@ -70,9 +74,15 @@ fn net_bytes() -> (u64, u64) {
     (rx, tx)
 }
 
+/// Dikerjakan di utas tersendiri: membaca daftar proses tidak boleh menahan jendela.
 #[tauri::command]
-pub fn sys_stats() -> SysStats {
+pub async fn sys_stats() -> SysStats {
+    tauri::async_runtime::spawn_blocking(read_stats).await.unwrap_or_default()
+}
+
+fn read_stats() -> SysStats {
     let mut s = SysStats::default();
+    s.top = procs::top(3);
 
     let mut mem = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
     if unsafe { GlobalMemoryStatusEx(&mut mem) }.is_ok() {
@@ -116,9 +126,9 @@ mod tests {
 
     #[test]
     fn angka_masuk_akal() {
-        let _ = sys_stats();
+        let _ = read_stats();
         std::thread::sleep(std::time::Duration::from_millis(300));
-        let s = sys_stats();
+        let s = read_stats();
         assert!(s.mem_total > 0 && s.mem_used <= s.mem_total);
         assert!(s.disk_total > 0 && s.disk_used <= s.disk_total);
         assert!((0.0..=100.0).contains(&s.cpu));
