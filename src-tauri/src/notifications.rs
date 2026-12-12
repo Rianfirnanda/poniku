@@ -457,6 +457,44 @@ mod tests {
         assert_ne!(first, second);
     }
 
+    /// Uji manual: jalankan bersamaan dengan notifikasi yang masuk atau dihapus (misalnya dari
+    /// skrip PowerShell). Menunjukkan apakah daftar yang dibaca tepat setelah cap berubah
+    /// sudah memuat perubahannya. Hanya jumlah yang dicetak, bukan isinya.
+    #[test]
+    #[ignore]
+    fn daftar_sesuai_setelah_cap_berubah() {
+        audio::com_init();
+        let l = UserNotificationListener::Current().unwrap();
+        let dir = watched_dir().unwrap();
+        let ids_of = || -> HashSet<u32> { current(&l).unwrap().iter().filter_map(|n| n.Id().ok()).collect() };
+        let mut ids = ids_of();
+        let mut last = stamp_of(&dir);
+        println!("awal: {} notifikasi; menunggu perubahan (40 detik)", ids.len());
+        let start = Instant::now();
+        let mut changes = 0;
+        while start.elapsed() < Duration::from_secs(40) && changes < 2 {
+            std::thread::sleep(WATCH);
+            let now = stamp_of(&dir);
+            if now == last {
+                continue;
+            }
+            last = now;
+            let seen_at = start.elapsed();
+            std::thread::sleep(SETTLE);
+            let list = ids_of();
+            println!(
+                "t={:.2} dtk: cap berubah; {} ms kemudian daftar memuat {} baru, {} hilang",
+                seen_at.as_secs_f64(),
+                SETTLE.as_millis(),
+                list.difference(&ids).count(),
+                ids.difference(&list).count()
+            );
+            ids = list;
+            changes += 1;
+        }
+        println!("perubahan terlihat: {changes}");
+    }
+
     /// Uji manual: hanya menghitung notifikasi yang ada, tanpa menampilkan isinya,
     /// dan mengukur lama satu pembacaan daftar.
     #[test]
