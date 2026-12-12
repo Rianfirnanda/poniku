@@ -60,8 +60,8 @@ Buka halaman [Releases](https://github.com/Rianfirnanda/cilukba/releases/latest)
 
 | Berkas | Untuk |
 | --- | --- |
-| `Cilukba_1.7.3_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
-| `Cilukba_1.7.3_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
+| `Cilukba_1.7.4_x64-setup.exe` | Pemasang biasa. Disarankan. Tidak butuh hak admin, muncul di menu Start, dan bisa dihapus dari Pengaturan Windows. |
+| `Cilukba_1.7.4_x64_portable.exe` | Versi tanpa instal. Cukup klik dua kali (butuh WebView2, yang sudah ada di Windows 11). |
 
 **Sudah memakai Poniku?** Cukup jalankan pemasang Cilukba. Poniku lama dicopot otomatis, sedangkan pengaturan dan data Anda tetap ada.
 
@@ -198,7 +198,7 @@ Cilukba tidak memakai akun, tidak mengirim data pemakaian, dan tidak memasang pe
 
 Kirim ke HP tidak lewat internet: laptop melayani berkas itu sendiri di jaringan Wi-Fi Anda, hanya kepada yang punya kode QR-nya, dan berhenti saat kartunya ditutup atau setelah 10 menit.
 
-Notifikasi Windows hanya dibaca untuk ditampilkan di poni; tidak disimpan dan tidak dikirim ke mana pun. Gambar dari Cermin tidak pernah dikirim ke mana pun. Kamera hanya menyala selama halaman Cermin terbuka, dan foto hanya tersimpan bila Anda menekan tombol foto.
+Notifikasi Windows hanya dibaca untuk ditampilkan di poni; tidak disimpan dan tidak dikirim ke mana pun. Untuk tahu kapan ada notifikasi baru, Cilukba hanya melihat waktu ubah dan ukuran berkas database notifikasi Windows, tanpa membuka isinya. Gambar dari Cermin tidak pernah dikirim ke mana pun. Kamera hanya menyala selama halaman Cermin terbuka, dan foto hanya tersimpan bila Anda menekan tombol foto.
 
 ## Membangun dari kode sumber
 

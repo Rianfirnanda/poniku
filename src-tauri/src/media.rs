@@ -241,7 +241,7 @@ fn run(app: AppHandle, rx: Receiver<Cmd>) {
     let mut next_thumb_try = Instant::now();
 
     loop {
-        match rx.recv_timeout(Duration::from_millis(600)) {
+        match rx.recv_timeout(crate::eco::stretch(Duration::from_millis(600))) {
             Ok(cmd) => {
                 if let Some(s) = pick_session(&mgr) {
                     let _ = match cmd {
